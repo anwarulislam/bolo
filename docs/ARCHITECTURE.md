@@ -4,8 +4,8 @@ Bolo is a native Swift app with AppKit windows and SwiftUI content.
 It does not contain extracted ChatGPT application code or a local transcription model.
 The implementation sends a request shaped like the transcription request observed in the ChatGPT desktop app.
 
-1. A global shortcut starts AVFoundation audio capture.
-2. The second press stops capture.
+1. Holding Option alone or pressing the configured global shortcut starts AVFoundation audio capture.
+2. Releasing Option ends a push-to-talk recording. A second shortcut press ends a toggle recording.
 3. `DictationCore` sends the audio to ChatGPT over HTTPS.
 4. The response becomes a transcript.
 5. The app pastes it into the original app, or copies it for manual paste.

@@ -34,6 +34,8 @@ final class AppModel: NSObject, ObservableObject {
     private let paste: PasteCoordinator
     private let transcribeAudio: @Sendable (URL) async throws -> String
     private var shortcut: GlobalShortcut?
+    private lazy var optionHold = OptionPushToTalk { [weak self] in self?.handleOptionHold($0) }
+    private var optionCaptureGeneration: Int?
     private var generation = 0
     private var operation: Task<Void, Never>?
     private var signInTask: Task<Void, Never>?
@@ -81,7 +83,9 @@ final class AppModel: NSObject, ObservableObject {
         var missing: [String] = []
         if !connection.isUsable { missing.append("Sign in with ChatGPT") }
         if microphone != .granted { missing.append("Allow microphone access") }
-        if hotkeyError != nil || shortcut?.current == nil { missing.append("Choose a working shortcut") }
+        if !preferences.pushToTalkEnabled && (hotkeyError != nil || shortcut?.current == nil) {
+            missing.append("Choose a working shortcut")
+        }
         return missing
     }
 
@@ -89,6 +93,7 @@ final class AppModel: NSObject, ObservableObject {
 
     /// Registers the saved shortcut. Call once after launch.
     func activate() {
+        if preferences.pushToTalkEnabled { optionHold.start() }
         do {
             try shortcut?.replace(with: preferences.hotkey)
             hotkeyError = nil
@@ -131,6 +136,7 @@ final class AppModel: NSObject, ObservableObject {
 
     /// Stops all work and deletes every owned audio file. Call on quit.
     func cleanup() {
+        optionHold.stop()
         permissionRefresh?.cancel()
         permissionRefresh = nil
         endShortcutTest()
@@ -202,7 +208,7 @@ final class AppModel: NSObject, ObservableObject {
                 fail(DictationFailure(captureError: .startFailed, audioKept: false))
                 return
             }
-            guard current == generation else { audio.cancel(); return }
+            guard current == generation else { return }
             microphone = .granted
             phase = .recording
             startMeter()
@@ -398,6 +404,30 @@ final class AppModel: NSObject, ObservableObject {
 
     // MARK: Shortcut
 
+    func setPushToTalkEnabled(_ enabled: Bool) {
+        guard canChangeSettings else { return }
+        preferences.pushToTalkEnabled = enabled
+        if enabled { optionHold.start() } else { optionHold.stop() }
+    }
+
+    func handleOptionHold(_ action: OptionPushToTalk.Action) {
+        switch action {
+        case .start:
+            guard preferences.pushToTalkEnabled, canStart, !isCapturingShortcut,
+                  shortcutTestStatus == .idle else { return }
+            startDictation()
+            if phase == .preparing { optionCaptureGeneration = generation }
+        case .finish, .cancel:
+            defer { optionCaptureGeneration = nil }
+            guard optionCaptureGeneration == generation else { return }
+            if phase == .preparing || (phase == .recording && action == .cancel) {
+                cancel()
+            } else if phase == .recording {
+                stopDictation()
+            }
+        }
+    }
+
     /// Waits for the registered shortcut without starting the microphone.
     func beginShortcutTest() {
         guard canChangeSettings else { return }
@@ -409,9 +439,14 @@ final class AppModel: NSObject, ObservableObject {
         shortcutTestStatus = .listening
     }
 
-    func endShortcutTest() { shortcutTestStatus = .idle }
+    func endShortcutTest() {
+        if shortcutTestStatus != .idle { optionHold.ignoreUntilRelease() }
+        shortcutTestStatus = .idle
+    }
 
     func receiveGlobalShortcut() {
+        // A slow Option chord can reach Carbon after a solo hold has already started.
+        handleOptionHold(.cancel)
         switch shortcutTestStatus {
         case .listening, .received:
             shortcutTestStatus = .received
@@ -433,6 +468,7 @@ final class AppModel: NSObject, ObservableObject {
 
     /// Restores the saved shortcut if the recorder did not save a new one.
     func endShortcutCapture() {
+        optionHold.ignoreUntilRelease()
         isCapturingShortcut = false
         guard shortcut?.current != preferences.hotkey else { return }
         activate()

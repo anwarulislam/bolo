@@ -33,6 +33,7 @@ struct ReadinessList: View {
 
     var body: some View {
         let shortcutWorks = !model.missingRequirements.contains("Choose a working shortcut")
+        let shortcutDetail = preferences.pushToTalkEnabled ? "Hold Option" : preferences.hotkey.accessibilityLabel
         let automatic = preferences.automaticPaste && model.accessibilityTrusted
         VStack(spacing: 0) {
             ReadinessRow(title: "ChatGPT", detail: connectionValue,
@@ -40,7 +41,7 @@ struct ReadinessList: View {
             ReadinessRow(title: "Microphone", detail: model.microphone.title,
                          status: model.microphone == .granted ? .ready : .missing) { fix(.permissions) }
             ReadinessRow(title: "Shortcut",
-                         detail: shortcutWorks ? preferences.hotkey.accessibilityLabel : (model.hotkeyError ?? "Not registered"),
+                         detail: shortcutWorks ? shortcutDetail : (model.hotkeyError ?? "Not registered"),
                          status: shortcutWorks ? .ready : .missing) { fix(.shortcut) }
             ReadinessRow(title: automatic ? "Automatic paste" : "Manual paste",
                          detail: automatic ? "On" : "Optional. Text is copied for ⌘V.",

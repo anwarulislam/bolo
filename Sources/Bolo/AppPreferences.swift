@@ -5,6 +5,7 @@ import Foundation
 @MainActor
 final class AppPreferences: ObservableObject {
     private enum Key {
+        static let pushToTalkEnabled = "pushToTalkEnabled"
         static let hotkey = "hotkey"
         static let automaticPaste = "automaticPaste"
         static let soundCues = "soundCues"
@@ -40,6 +41,15 @@ final class AppPreferences: ObservableObject {
         }
     }
 
+    @Published var pushToTalkEnabled: Bool {
+        didSet { defaults.set(pushToTalkEnabled, forKey: Key.pushToTalkEnabled) }
+    }
+
+    var dictationInstructions: String {
+        pushToTalkEnabled ? "Hold Option to speak. Release to transcribe."
+            : "Press \(hotkey.displayLabel) to start. Press it again to stop."
+    }
+
     @Published var automaticPaste: Bool {
         didSet { defaults.set(automaticPaste, forKey: Key.automaticPaste) }
     }
@@ -55,12 +65,14 @@ final class AppPreferences: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
+            Key.pushToTalkEnabled: true,
             Key.automaticPaste: true,
             Key.soundCues: false,
             Key.onboardingCompleted: false
         ])
         let stored = defaults.data(forKey: Key.hotkey).flatMap { try? JSONDecoder().decode(HotkeySpec.self, from: $0) }
         hotkey = stored.flatMap { $0.isValid ? $0 : nil } ?? .default
+        pushToTalkEnabled = defaults.bool(forKey: Key.pushToTalkEnabled)
         automaticPaste = defaults.bool(forKey: Key.automaticPaste)
         soundCues = defaults.bool(forKey: Key.soundCues)
         onboardingCompleted = defaults.bool(forKey: Key.onboardingCompleted)

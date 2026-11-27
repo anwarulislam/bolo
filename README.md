@@ -40,6 +40,7 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 
 ## A small tool that stays out of the way
 
+- Push to talk. Hold either **Option (⌥)** key on its own, speak when the listening bar appears, and release to transcribe. You can turn this off in **Settings → Shortcut**.
 - A configurable global shortcut. The default is **Control–Option–Space**.
 - A compact recording pill with input level, elapsed time, cancel and stop.
 - Automatic paste, or **Command–V** for manual paste.

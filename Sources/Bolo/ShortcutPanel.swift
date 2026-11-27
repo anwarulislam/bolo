@@ -13,7 +13,12 @@ struct ShortcutPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             SettingsGroup {
-                SettingsRow(title: "Shortcut") {
+                SettingsRow(title: "Push to talk", detail: "Hold either Option key to speak. Release to transcribe.") {
+                    AppToggle(label: "Push to talk", isOn: Binding(get: { preferences.pushToTalkEnabled },
+                                                                  set: { model.setPushToTalkEnabled($0) }))
+                        .disabled(!model.canChangeSettings)
+                }
+                SettingsRow(title: "Toggle shortcut") {
                     KeycapsView(spec: preferences.hotkey)
                 }
                 SettingsRow(title: "Change") {
