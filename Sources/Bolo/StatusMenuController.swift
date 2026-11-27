@@ -56,9 +56,9 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let recording = model.phase == .recording
         let toggle = item(recording ? "Stop Dictation" : "Start Dictation", #selector(toggleDictation),
                           enabled: recording || model.canStart)
-        if let key = model.hotkey.menuKeyEquivalent {
+        if case .chord(let chord) = model.hotkey, let key = chord.menuKeyEquivalent {
             toggle.keyEquivalent = key
-            toggle.keyEquivalentModifierMask = model.hotkey.cocoaModifiers
+            toggle.keyEquivalentModifierMask = chord.cocoaModifiers
         } else {
             toggle.title += "  (\(model.hotkey.displayLabel))"
         }

@@ -3,6 +3,8 @@ import AppKit
 /// Recognizes a solo Option hold without intercepting shortcuts or reading typed keys.
 @MainActor
 final class OptionPushToTalk {
+    nonisolated static let holdDuration: TimeInterval = 0.25
+
     enum Action { case start, finish, cancel }
 
     struct Gesture {
@@ -10,7 +12,7 @@ final class OptionPushToTalk {
         private var state: State = .waitingForRelease
         private var lastInputCount: UInt32 = 0
 
-        mutating func update(flags: CGEventFlags, inputCount: UInt32, now: TimeInterval) -> Action? {
+        mutating func update(flags: CGEventFlags, inputCount: UInt32, now: TimeInterval, sinceModifierChange: TimeInterval = .infinity) -> Action? {
             let otherInput = inputCount != lastInputCount
             lastInputCount = inputCount
             let optionDown = flags.contains(.maskAlternate)
@@ -25,7 +27,7 @@ final class OptionPushToTalk {
             switch state {
             case .ready:
                 state = .pending(now)
-            case .pending(let since) where now - since >= 0.25:
+            case .pending(let since) where min(now - since, sinceModifierChange) >= OptionPushToTalk.holdDuration:
                 state = .held
                 return .start
             default:
@@ -65,14 +67,21 @@ final class OptionPushToTalk {
 
     deinit { timer?.invalidate() }
 
-    private func sample() {
+    static var inputCount: UInt32 {
         let source = CGEventSourceStateID.combinedSessionState
-        let flags = CGEventSource.flagsState(source)
-        let inputCount = CGEventSource.counterForEventType(source, eventType: .keyDown)
+        return CGEventSource.counterForEventType(source, eventType: .keyDown)
             &+ CGEventSource.counterForEventType(source, eventType: .leftMouseDown)
             &+ CGEventSource.counterForEventType(source, eventType: .rightMouseDown)
             &+ CGEventSource.counterForEventType(source, eventType: .otherMouseDown)
-        if let action = gesture.update(flags: flags, inputCount: inputCount, now: ProcessInfo.processInfo.systemUptime) {
+    }
+
+    private func sample() {
+        let source = CGEventSourceStateID.combinedSessionState
+        let flags = CGEventSource.flagsState(source)
+        // A quick release and re-press can fall between two timer ticks.
+        let sinceChange = CGEventSource.secondsSinceLastEventType(source, eventType: .flagsChanged)
+        if let action = gesture.update(flags: flags, inputCount: Self.inputCount, now: ProcessInfo.processInfo.systemUptime,
+                                       sinceModifierChange: sinceChange) {
             onAction(action)
         }
     }

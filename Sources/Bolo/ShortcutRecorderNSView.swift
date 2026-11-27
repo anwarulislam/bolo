@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// A focusable control that records one modifier+key shortcut.
+/// A focusable control that records a key combination or an ordered pair of modifier taps.
 /// Click it, or focus it and press Space or Return, to start. Esc cancels.
 final class ShortcutRecorderNSView: NSView {
     var onBegin: () -> Void = {}
@@ -24,6 +24,7 @@ final class ShortcutRecorderNSView: NSView {
             updateAccessibility()
         }
     }
+    private var taps = ModifierTapGesture()
     private var observers: [NSObjectProtocol] = []
     private static let radius: CGFloat = 6
 
@@ -62,7 +63,7 @@ final class ShortcutRecorderNSView: NSView {
         path.lineWidth = isRecording ? 2 : 1
         path.stroke()
 
-        let text = isRecording ? "Press the new keys. Esc cancels." : "Click to record"
+        let text = isRecording ? "Press keys or tap twice. Esc cancels." : "Click to record"
         let color: NSColor = !isEnabled ? .tertiaryLabelColor : (isRecording ? .labelColor : .secondaryLabelColor)
         let style = NSMutableParagraphStyle()
         style.alignment = .center
@@ -88,6 +89,18 @@ final class ShortcutRecorderNSView: NSView {
         window?.makeFirstResponder(self)
         startRecording()
         return true
+    }
+
+    override func flagsChanged(with event: NSEvent) {
+        guard isRecording else { super.flagsChanged(with: event); return }
+        let key = ModifierKey(rawValue: event.keyCode)
+        let keys = ModifierKey.KeysDown(flags: event.modifierFlags, eventKey: key)
+        guard key != nil else { taps = ModifierTapGesture(keysDown: keys); return }
+        if let sequence = taps.update(keys, at: event.timestamp, inputCount: OptionPushToTalk.inputCount,
+                                      interval: NSEvent.doubleClickInterval),
+           onCapture(.doubleTap(sequence)) {
+            stopRecording()
+        }
     }
 
     override func keyDown(with event: NSEvent) {
@@ -135,6 +148,7 @@ final class ShortcutRecorderNSView: NSView {
     }
 
     private func handle(_ event: NSEvent) {
+        taps = ModifierTapGesture(keysDown: .init(flags: event.modifierFlags))
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if Int(event.keyCode) == kVK_Escape, flags.intersection([.command, .option, .control, .shift]).isEmpty {
             stopRecording()
@@ -150,6 +164,7 @@ final class ShortcutRecorderNSView: NSView {
 
     private func startRecording() {
         guard isEnabled, !isRecording else { return }
+        taps = ModifierTapGesture(keysDown: .current)
         isRecording = true
         onBegin()
     }
@@ -161,7 +176,7 @@ final class ShortcutRecorderNSView: NSView {
     }
 
     private func updateAccessibility() {
-        setAccessibilityValue(isRecording ? "Recording. Press a shortcut, or Esc to cancel." : currentLabel)
+        setAccessibilityValue(isRecording ? "Recording. Press a key combination or tap two modifiers in order. Escape cancels." : currentLabel)
         setAccessibilityHelp("Records a new keyboard shortcut for dictation.")
     }
 }

@@ -21,7 +21,7 @@ struct ShortcutPanel: View {
                 SettingsRow(title: "Toggle shortcut") {
                     KeycapsView(spec: preferences.hotkey)
                 }
-                SettingsRow(title: "Change") {
+                SettingsRow(title: "Change", detail: "Press a key combination, or tap two modifier keys in order. Left and right are saved separately.") {
                     ShortcutRecorderField(model: model, isEnabled: model.canChangeSettings)
                         .frame(width: 220, height: 30)
                 }

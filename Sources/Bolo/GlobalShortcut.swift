@@ -1,8 +1,7 @@
 import Carbon.HIToolbox
 import Foundation
 
-/// Registers one global hotkey with Carbon `RegisterEventHotKey`.
-/// No event tap is used, so Input Monitoring permission is not needed.
+/// Owns the active Carbon hotkey or modifier-tap listener.
 @MainActor
 final class GlobalShortcut {
     enum RegistrationError: LocalizedError, Equatable {
@@ -27,6 +26,7 @@ final class GlobalShortcut {
     private static let signature: OSType = 0x4344_6374 // "CDct"
 
     private(set) var current: HotkeySpec?
+    private var tapMonitor: ModifierTapMonitor?
     private var currentRef: EventHotKeyRef?
     private var currentID: UInt32 = 0
     private var nextID: UInt32 = 1
@@ -47,48 +47,41 @@ final class GlobalShortcut {
     /// active when the new registration fails.
     func replace(with spec: HotkeySpec) throws {
         if let problem = spec.problem { throw RegistrationError.invalid(problem) }
-        if Self.isSystemShortcutEnabled(spec) { throw RegistrationError.systemShortcut(spec) }
-        if spec == current, currentRef != nil { return }
-
-        let previousRef = currentRef
-        // The same combination cannot register twice. Release it first, and put it back on failure.
-        let sameCombination = previousRef != nil && current.map {
-            $0.keyCode == spec.keyCode && $0.modifiers == spec.modifiers
-        } == true
-        if sameCombination, let previousRef {
-            UnregisterEventHotKey(previousRef)
-            currentRef = nil
+        if spec == current { return }
+        switch spec {
+        case .doubleTap(let sequence):
+            unregister()
+            tapMonitor = ModifierTapMonitor(sequence: sequence, onMatch: onPress)
+        case .chord(let chord):
+            try register(chord)
         }
+        current = spec
+    }
+
+    private func register(_ chord: KeyChord) throws {
+        let spec = HotkeySpec.chord(chord)
+        if Self.isSystemShortcutEnabled(spec) { throw RegistrationError.systemShortcut(spec) }
 
         let id = nextID
         nextID &+= 1
         var ref: EventHotKeyRef?
-        let status = RegisterEventHotKey(spec.keyCode, spec.modifiers,
+        let status = RegisterEventHotKey(chord.keyCode, chord.modifiers,
                                          EventHotKeyID(signature: Self.signature, id: id),
                                          GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
         guard status == noErr, let ref else {
-            if sameCombination, let old = current { restore(old) }
             throw status == OSStatus(eventHotKeyExistsErr) ? RegistrationError.conflict : RegistrationError.system(status)
         }
-        if !sameCombination, let previousRef { UnregisterEventHotKey(previousRef) }
+        unregister()
         currentRef = ref
         currentID = id
-        current = spec
     }
 
     /// Removes the active shortcut.
     func unregister() {
+        tapMonitor = nil
         if let currentRef { UnregisterEventHotKey(currentRef) }
         currentRef = nil
         current = nil
-    }
-
-    private func restore(_ spec: HotkeySpec) {
-        var ref: EventHotKeyRef?
-        let status = RegisterEventHotKey(spec.keyCode, spec.modifiers,
-                                         EventHotKeyID(signature: Self.signature, id: currentID),
-                                         GetApplicationEventTarget(), OptionBits(kEventHotKeyExclusive), &ref)
-        if status == noErr { currentRef = ref } else { current = nil }
     }
 
     fileprivate func handlePress(id: UInt32) {

@@ -41,7 +41,7 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 ## A small tool that stays out of the way
 
 - Push to talk. Hold either **Option (⌥)** key on its own, speak when the listening bar appears, and release to transcribe. You can turn this off in **Settings → Shortcut**.
-- A configurable global shortcut. The default is **Control–Option–Space**.
+- A configurable global shortcut. Record a key combination or two quick taps of Command, Control, Option, or Shift. Bolo remembers the side and order, such as **Double Right Command** or **Left Option → Right Option**. The default is **Control–Option–Space**.
 - A compact recording pill with input level, elapsed time, cancel and stop.
 - Automatic paste, or **Command–V** for manual paste.
 - Onboarding with permission recovery and an in-app practice step.
