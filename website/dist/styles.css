@@ -1,4 +1,4 @@
-/* GPT Voice website. Display: FT Regola Neue. Body: the visitor's system font, never bundled. */
+/* Bolo website. Display: FT Regola Neue. Body: the visitor's system font, never bundled. */
 
 @font-face { font-family: "FT Regola Neue"; src: url("fonts/FTRegolaNeue-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: "FT Regola Neue"; src: url("fonts/FTRegolaNeue-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }

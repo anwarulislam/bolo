@@ -1,7 +1,7 @@
 import AppKit
 import DictationCore
 import XCTest
-@testable import GPTVoice
+@testable import Bolo
 
 final class TranscriptionHistoryTests: XCTestCase {
     @MainActor
@@ -31,6 +31,29 @@ final class TranscriptionHistoryTests: XCTestCase {
         XCTAssertTrue(afterClear.entries.isEmpty)
         let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
         XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+    }
+
+    func testMovesLegacyHistoryOnlyWhenNewFileIsAbsent() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let oldURL = directory.appendingPathComponent("previous/history.json")
+        let newURL = directory.appendingPathComponent("Bolo/history.json")
+        let entry = HistoryEntry(text: "Saved before upgrading.", delivery: .copied)
+        let oldStore = HistoryRepository(fileURL: oldURL)
+        _ = await oldStore.perform(.append(entry))
+
+        let newStore = HistoryRepository(fileURL: newURL, legacyFileURL: oldURL)
+        let migrated = await newStore.perform(.load)
+        XCTAssertNil(migrated.errorMessage)
+        XCTAssertEqual(migrated.entries, [entry])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldURL.path))
+
+        _ = await newStore.perform(.clear)
+        try Data("old data".utf8).write(to: oldURL)
+        let reopened = HistoryRepository(fileURL: newURL, legacyFileURL: oldURL)
+        let restored = await reopened.perform(.load)
+        XCTAssertNil(restored.errorMessage)
+        XCTAssertTrue(restored.entries.isEmpty)
     }
 
     @MainActor

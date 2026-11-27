@@ -3,19 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>GPT Voice — Dictate into any app on your Mac</title>
-  <meta name="description" content="GPT Voice is a free, open-source Mac menu bar app. Press a shortcut, talk, and your words land where your cursor is.">
+  <title>Bolo — Dictate into any app on your Mac</title>
+  <meta name="description" content="Bolo is a free, open-source Mac menu bar app. Press a shortcut, talk, and your words land where your cursor is.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111112" media="(prefers-color-scheme: dark)">
 
-  <link rel="canonical" href="https://entropyconquers.github.io/gpt-voice/">
-  <meta property="og:url" content="https://entropyconquers.github.io/gpt-voice/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="GPT Voice">
-  <meta property="og:title" content="GPT Voice — Dictate into any app on your Mac">
+  <meta property="og:site_name" content="Bolo">
+  <meta property="og:title" content="Bolo — Dictate into any app on your Mac">
   <meta property="og:description" content="Press a shortcut, talk, press it again. Your words land where your cursor is. Free and open source.">
-  <meta property="og:image" content="https://entropyconquers.github.io/gpt-voice/assets/social-preview.png">
+  <meta property="og:image" content="assets/social-preview.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
   <meta name="twitter:card" content="summary_large_image">
@@ -61,7 +59,7 @@
 
 <header class="site-header">
   <div class="wrap header-row">
-    <a class="brand" href="#top" aria-label="GPT Voice home">
+    <a class="brand" href="#top" aria-label="Bolo home">
       <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true">
         <rect width="100" height="100" rx="22.6"/>
         <rect class="b" x="18.3" y="39.8" width="7.45" height="20.3" rx="3.72"/>
@@ -70,7 +68,7 @@
         <rect class="b" x="60.4" y="32.8" width="7.45" height="34.5" rx="3.72"/>
         <rect class="b" x="74.3" y="41.4" width="7.45" height="17.2" rx="3.72"/>
       </svg>
-      <span>GPT Voice</span>
+      <span>Bolo</span>
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#features">Features</a>
@@ -78,10 +76,10 @@
       <a href="#install">Install</a>
     </nav>
     <div class="header-actions">
-      <a class="btn btn-quiet btn-sm btn-icon-sm" data-link="repo" href="https://github.com/entropyconquers/gpt-voice" aria-label="GPT Voice on GitHub">
+      <a class="btn btn-quiet btn-sm btn-icon-sm" data-link="repo" href="https://github.com/entropyconquers/gpt-voice" aria-label="Upstream project on GitHub">
         <svg class="i" aria-hidden="true"><use href="#i-regular-github-logo"/></svg>
       </a>
-      <a class="btn btn-ink btn-sm dl" data-link="download" href="https://github.com/entropyconquers/gpt-voice/releases/download/v0.1.4/GPT-Voice-0.1.4-universal.dmg">
+      <a class="btn btn-ink btn-sm dl" data-link="download" href="#install">
         <svg class="i dl-icon" aria-hidden="true"><use href="#i-regular-download-simple"/></svg>
         <span>Download</span>
       </a>
@@ -99,13 +97,13 @@
       <p class="lede">Press a shortcut, talk, and your words land at the&nbsp;cursor.</p>
 
       <div class="cta-row">
-        <a class="btn btn-ink btn-lg dl" data-link="download" href="https://github.com/entropyconquers/gpt-voice/releases/download/v0.1.4/GPT-Voice-0.1.4-universal.dmg">
+        <a class="btn btn-ink btn-lg dl" data-link="download" href="#install">
           <svg class="i dl-icon" aria-hidden="true"><use href="#i-regular-download-simple"/></svg>
           <span>Download for Mac</span>
         </a>
         <a class="btn btn-quiet btn-lg star" data-link="repo" href="https://github.com/entropyconquers/gpt-voice">
           <svg class="i" aria-hidden="true"><use href="#i-regular-github-logo"/></svg>
-          <span>Star on GitHub</span>
+          <span>Star upstream on GitHub</span>
           <span class="star-icon" aria-hidden="true">
             <svg class="i"><use href="#i-regular-star"/></svg>
             <svg class="i i-fill"><use href="#i-fill-star"/></svg>
@@ -116,14 +114,14 @@
       <ul class="tokens" aria-label="Requirements">
         <li><svg class="i" aria-hidden="true"><use href="#i-regular-desktop"/></svg>macOS 13+</li>
         <li><svg class="i" aria-hidden="true"><use href="#i-regular-cpu"/></svg><span data-version></span>Apple Silicon &amp; Intel</li>
-        <li data-when="ready"><a href="#install">Install guide</a></li>
-        <li data-when="pending" hidden><a href="#install"><span class="dot" aria-hidden="true"></span>Coming soon</a></li>
+        <li data-when="ready" hidden><a href="#install">Install guide</a></li>
+        <li data-when="pending"><a href="#install"><span class="dot" aria-hidden="true"></span>Coming soon</a></li>
       </ul>
     </div>
 
     <!-- Interactive demo -->
     <div class="wrap">
-      <div class="demo" id="demo" data-theme="system" data-state="idle" role="region" aria-label="Try GPT Voice" aria-describedby="demo-desc">
+      <div class="demo" id="demo" data-theme="system" data-state="idle" role="region" aria-label="Try Bolo" aria-describedby="demo-desc">
         <p class="sr-only" id="demo-desc">A scripted demo. No microphone or network is used. Press the keys below or Control Option Space to start and stop.</p>
 
         <div class="stage">
@@ -313,7 +311,7 @@
             <p>Out of the way until you need it.</p>
           </div>
           <div class="shot-wrap">
-            <img src="assets/shots/appearance-dark.png" width="820" height="600" alt="GPT Voice settings window, Appearance page, in dark mode." loading="lazy" decoding="async">
+            <img src="assets/shots/appearance-dark.png" width="820" height="600" alt="Bolo settings window, Appearance page, in dark mode." loading="lazy" decoding="async">
           </div>
         </article>
 
@@ -330,10 +328,10 @@
     <div class="wrap">
       <h2 id="film-title" class="display h-md section-title reveal">See it in action.</h2>
       <div class="film-frame reveal" id="film-frame">
-        <video id="film-video" preload="none" playsinline controls aria-label="GPT Voice promo film">
+        <video id="film-video" preload="none" playsinline controls aria-label="Bolo promo film">
           <source data-video-src type="video/mp4">
         </video>
-        <button class="film-play" type="button" id="film-play" aria-label="Play the GPT Voice film">
+        <button class="film-play" type="button" id="film-play" aria-label="Play the Bolo film">
           <span class="film-play-disc"><svg class="i" aria-hidden="true"><use href="#i-fill-play"/></svg></span>
         </button>
         <div class="film-missing" id="film-missing" hidden>
@@ -357,8 +355,8 @@
           </li>
           <li class="step">
             <span class="step-icon" aria-hidden="true"><svg class="i"><use href="#i-regular-download-simple"/></svg></span>
-            <div data-when="ready"><h3>Download GPT Voice</h3><p>Open the DMG and drag GPT Voice to Applications. Then allow the microphone and Accessibility. Quit GPT Voice before updating.</p></div>
-            <div data-when="pending" hidden><h3>Mac download coming soon</h3><p><a data-link="source" href="https://github.com/entropyconquers/gpt-voice#build-from-source">Build from source</a> while the download is prepared.</p></div>
+            <div data-when="ready" hidden><h3>Download Bolo</h3><p>Open the DMG and drag Bolo to Applications. Then allow the microphone and Accessibility. Quit Bolo before updating.</p></div>
+            <div data-when="pending"><h3>Mac download coming soon</h3><p>From the Bolo source directory, run <code>./scripts/build.sh --install</code>, then open Bolo from Applications.</p></div>
           </li>
           <li class="step">
             <span class="step-icon step-keys" aria-hidden="true">⌃⌥</span>
@@ -367,7 +365,7 @@
         </ol>
 
         <div class="install-side">
-          <div class="gate reveal" data-when="ready">
+          <div class="gate reveal" data-when="ready" hidden>
             <h3>Opening on macOS</h3>
             <p>If macOS shows a verification warning, ignore it and open System Settings → Privacy &amp; Security → Open Anyway. You can also <a data-link="source" href="https://github.com/entropyconquers/gpt-voice#build-from-source">build from source</a>.</p>
           </div>
@@ -395,13 +393,13 @@
       <div class="outro reveal">
         <img class="outro-icon" src="assets/app-icon-512.png" width="64" height="64" alt="">
         <div class="cta-row">
-          <a class="btn btn-ink btn-lg dl" data-link="download" data-when="ready" href="https://github.com/entropyconquers/gpt-voice/releases/download/v0.1.4/GPT-Voice-0.1.4-universal.dmg">
+          <a class="btn btn-ink btn-lg dl" data-link="download" data-when="ready" hidden href="#install">
             <svg class="i dl-icon" aria-hidden="true"><use href="#i-regular-download-simple"/></svg>
             <span>Download for Mac</span>
           </a>
           <a class="btn btn-quiet btn-lg star" data-link="repo" href="https://github.com/entropyconquers/gpt-voice">
             <svg class="i" aria-hidden="true"><use href="#i-regular-github-logo"/></svg>
-            <span>Star on GitHub</span>
+            <span>Star upstream on GitHub</span>
             <span class="star-icon" aria-hidden="true">
               <svg class="i"><use href="#i-regular-star"/></svg>
               <svg class="i i-fill"><use href="#i-fill-star"/></svg>
@@ -424,11 +422,11 @@
         <rect class="b" x="60.4" y="32.8" width="7.45" height="34.5" rx="3.72"/>
         <rect class="b" x="74.3" y="41.4" width="7.45" height="17.2" rx="3.72"/>
       </svg>
-      GPT Voice
+      Bolo
     </p>
     <nav aria-label="Project links" class="footer-links">
-      <a data-link="repo" href="https://github.com/entropyconquers/gpt-voice">GitHub</a>
-      <a data-link="release" href="https://github.com/entropyconquers/gpt-voice/releases">Releases</a>
+      <a data-link="repo" href="https://github.com/entropyconquers/gpt-voice">Upstream GitHub</a>
+      <a data-link="release" href="https://github.com/entropyconquers/gpt-voice/releases">Upstream releases</a>
       <a href="CREDITS.txt">Credits</a>
     </nav>
     <p class="fine">Independent open-source project, not affiliated with OpenAI. Code is MIT-licensed; third-party assets keep their own terms.</p>

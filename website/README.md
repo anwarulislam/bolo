@@ -1,4 +1,4 @@
-# GPT Voice website
+# Bolo website
 
 Static site, no build step. Everything that gets hosted is in `dist/`.
 
@@ -17,5 +17,4 @@ Freeze the hero preview in one state for screenshots: `?demo=recording`, `transc
 
 The promo and poster are in `dist/assets/`.
 
-The live site is https://entropyconquers.github.io/gpt-voice/.
 Changes to `website/dist/` on `main` deploy through `.github/workflows/pages.yml`.

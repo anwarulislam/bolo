@@ -14,7 +14,7 @@ enum FontRegistration {
         // in Contents/Resources, so resolve that location before the development-build fallback.
         let resources: URL?
         if Bundle.main.bundleURL.pathExtension == "app" {
-            resources = Bundle.main.url(forResource: "GPTVoice_GPTVoice", withExtension: "bundle")
+            resources = Bundle.main.url(forResource: "Bolo_Bolo", withExtension: "bundle")
                 .flatMap { Bundle(url: $0)?.resourceURL }
         } else {
             resources = Bundle.module.resourceURL

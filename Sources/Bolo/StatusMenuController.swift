@@ -32,10 +32,10 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         let symbol: String
         let description: String
         switch phase {
-        case .recording: symbol = "mic.fill"; description = "GPT Voice, listening"
-        case .preparing, .transcribing, .pasting: symbol = "mic.circle"; description = "GPT Voice, working"
-        case .failed: symbol = "mic.slash"; description = "GPT Voice, needs attention"
-        case .idle, .finished: symbol = "mic"; description = "GPT Voice"
+        case .recording: symbol = "mic.fill"; description = "Bolo, listening"
+        case .preparing, .transcribing, .pasting: symbol = "mic.circle"; description = "Bolo, working"
+        case .failed: symbol = "mic.slash"; description = "Bolo, needs attention"
+        case .idle, .finished: symbol = "mic"; description = "Bolo"
         }
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: description)
             ?? NSImage(systemSymbolName: "mic", accessibilityDescription: description)
@@ -79,7 +79,7 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         menu.addItem(settings)
         menu.addItem(item("Run Setup Again…", #selector(showOnboarding), enabled: true))
         menu.addItem(.separator())
-        let quit = item("Quit GPT Voice", #selector(quit), enabled: true)
+        let quit = item("Quit Bolo", #selector(quit), enabled: true)
         quit.keyEquivalent = "q"
         menu.addItem(quit)
     }

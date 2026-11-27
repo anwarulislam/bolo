@@ -12,12 +12,19 @@ final class TranscriptionHistory: ObservableObject {
 
     static var defaultFileURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("GPT Voice", isDirectory: true)
+            .appendingPathComponent("Bolo", isDirectory: true)
             .appendingPathComponent("history.json")
     }
 
     init(fileURL: URL? = nil) {
-        repository = HistoryRepository(fileURL: fileURL ?? Self.defaultFileURL)
+        if let fileURL {
+            repository = HistoryRepository(fileURL: fileURL)
+        } else {
+            let url = Self.defaultFileURL
+            let legacyURL = url.deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("GPT Voice/history.json")
+            repository = HistoryRepository(fileURL: url, legacyFileURL: legacyURL)
+        }
         enqueue(.load)
     }
 

@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import DictationCore
 import XCTest
-@testable import GPTVoice
+@testable import Bolo
 
 final class NoSpeechTests: XCTestCase {
     @MainActor
@@ -11,7 +11,7 @@ final class NoSpeechTests: XCTestCase {
         let defaults = UserDefaults(suiteName: suite)!
         let clipboard = NSPasteboard.withUniqueName()
         clipboard.setString("Keep my clipboard", forType: .string)
-        let model = AppModel(preferences: AppPreferences(defaults: defaults), pasteboard: clipboard, history: TranscriptionHistory(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("gpt-voice-test-\(UUID().uuidString)/history.json"))) { _ in
+        let model = AppModel(preferences: AppPreferences(defaults: defaults), pasteboard: clipboard, history: TranscriptionHistory(fileURL: FileManager.default.temporaryDirectory.appendingPathComponent("bolo-test-\(UUID().uuidString)/history.json"))) { _ in
             throw DictationError.emptyTranscript
         }
         defer {

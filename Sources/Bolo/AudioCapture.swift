@@ -113,7 +113,7 @@ final class AudioCapture: NSObject, AVAudioRecorderDelegate {
     private func makeFileURL() throws -> URL {
         if directory == nil {
             let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("GPTVoice-\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("Bolo-\(UUID().uuidString)", isDirectory: true)
             do {
                 try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false,
                                                         attributes: [.posixPermissions: 0o700])

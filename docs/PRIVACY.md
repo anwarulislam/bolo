@@ -1,6 +1,6 @@
 # Privacy
 
-GPT Voice has no developer-operated server, analytics, or account database.
+Bolo has no developer-operated server, analytics, or account database.
 Transcription requires an internet connection and sends recorded audio to ChatGPT.
 It does not run an offline speech model.
 
@@ -9,7 +9,7 @@ It does not run an offline speech model.
 | Audio | A private temporary folder on your Mac, then ChatGPT for transcription |
 | ChatGPT session | The existing Codex CLI configuration on your Mac |
 | Transcript | The selected text field, or your clipboard for manual paste |
-| Transcript history | `~/Library/Application Support/GPT Voice/history.json` on your Mac |
+| Transcript history | `~/Library/Application Support/Bolo/history.json` on your Mac |
 | Preferences | macOS preferences on your Mac |
 
 The app removes owned audio files after successful transcription, cancellation, and normal cleanup.
@@ -19,7 +19,7 @@ Successful transcriptions are saved on this Mac with their date, time, and deliv
 When paste keystrokes are sent to a known app, history includes its name. The app cannot confirm whether that app accepted the text.
 Practice transcriptions, failed requests, and cancelled recordings are not saved.
 Use **History** to copy a transcript, delete one entry, or clear all entries.
-History is not uploaded by GPT Voice. The file is readable only by your macOS user account.
+History is not uploaded by Bolo. The file is readable only by your macOS user account.
 Normal Mac backups can include this file. Audio is not kept in history.
 ChatGPT's handling of uploaded audio is subject to your account settings and OpenAI's policies.
 

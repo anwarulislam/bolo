@@ -1,9 +1,9 @@
-/* GPT Voice website. Plain script, no dependencies.
+/* Bolo website. Plain script, no dependencies.
  * The hero demo is scripted: no microphone, no clipboard, no network. */
 (function () {
   "use strict";
 
-  var cfg = window.GPTV_CONFIG || {};
+  var cfg = window.BOLO_CONFIG || {};
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");

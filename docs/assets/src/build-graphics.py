@@ -129,7 +129,7 @@ def social():
     b = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
     # Left: identity and the one claim.
     b.append(app_icon(88, 104, 96, "s"))
-    b.append(f'<path d="{MED.path("GPT Voice", 84, 316, 92, tracking=-0.02)}" fill="{ink}"/>')
+    b.append(f'<path d="{MED.path("Bolo", 84, 316, 92, tracking=-0.02)}" fill="{ink}"/>')
     b.append(f'<path d="{REG.path("Dictate into any app", 88, 386, 40, tracking=-0.01)}" fill="{ink2}"/>')
     b.append(f'<path d="{REG.path("on your Mac.", 88, 436, 40, tracking=-0.01)}" fill="{ink2}"/>')
     b.append(f'<path d="{REG.path("Free and open source  ·  macOS 13+", 88, 548, 22)}" fill="{ink3}"/>')
@@ -147,7 +147,7 @@ def hero(theme):
     b = [f'<rect width="{W}" height="{H}" rx="24" fill="{bg}"/>']
     if not dark:
         b.append(f'<rect x="0.5" y="0.5" width="{W - 1}" height="{H - 1}" rx="23.5" fill="none" stroke="rgba(0,0,0,0.08)"/>')
-    title = "GPT Voice"
+    title = "Bolo"
     tw = MED.width(title, 84, tracking=-0.02)
     icon = 84
     gap = 28

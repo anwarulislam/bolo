@@ -493,8 +493,8 @@ final class AppModel: NSObject, ObservableObject {
             if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
             launchAtLoginError = enabled
-                ? "Launch at login could not be turned on. Open Login Items and allow GPT Voice."
-                : "Launch at login could not be turned off. Remove GPT Voice in Login Items."
+                ? "Launch at login could not be turned on. Open Login Items and allow Bolo."
+                : "Launch at login could not be turned off. Remove Bolo in Login Items."
         }
         launchAtLogin = LaunchAtLoginStatus.current()
     }

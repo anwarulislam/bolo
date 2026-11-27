@@ -2,7 +2,7 @@ import AppKit
 
 /// Routes command-line modes, or runs the menu bar app.
 @main
-struct GPTVoiceEntryPoint {
+struct BoloEntryPoint {
     @MainActor
     static func main() {
         let arguments = Array(CommandLine.arguments.dropFirst())
@@ -13,7 +13,7 @@ struct GPTVoiceEntryPoint {
             exit(CommandLineTool.diagnose())
         case "--transcribe":
             guard let path = value(after: "--transcribe", in: arguments) else {
-                exit(CommandLineTool.usageError("Usage: GPTVoice --transcribe FILE"))
+                exit(CommandLineTool.usageError("Usage: Bolo --transcribe FILE"))
             }
             runAsync { await CommandLineTool.transcribe(path: path) }
         case "--refresh-auth-check":
@@ -24,12 +24,12 @@ struct GPTVoiceEntryPoint {
             launchOptions = .showSettings
         case "--transcribe-and-paste":
             guard let path = value(after: "--transcribe-and-paste", in: arguments) else {
-                exit(CommandLineTool.usageError("Usage: GPTVoice --transcribe-and-paste FILE"))
+                exit(CommandLineTool.usageError("Usage: Bolo --transcribe-and-paste FILE"))
             }
             launchOptions = .transcribeAndPaste(URL(fileURLWithPath: path))
         case "--practice-audio":
             guard let path = value(after: "--practice-audio", in: arguments) else {
-                exit(CommandLineTool.usageError("Usage: GPTVoice --practice-audio FILE"))
+                exit(CommandLineTool.usageError("Usage: Bolo --practice-audio FILE"))
             }
             launchOptions = .practiceAudio(URL(fileURLWithPath: path))
         case nil:

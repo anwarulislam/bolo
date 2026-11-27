@@ -40,7 +40,7 @@ public final class TranscriptionClient {
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue(credentials.accountID, forHTTPHeaderField: "ChatGPT-Account-Id")
         request.setValue("multipart/form-data; boundary=\(multipart.boundary)", forHTTPHeaderField: "Content-Type")
-        request.setValue("GPTVoice", forHTTPHeaderField: "User-Agent")
+        request.setValue("Bolo", forHTTPHeaderField: "User-Agent")
         request.setValue("codex_dictation", forHTTPHeaderField: "originator")
         request.httpBody = multipart.body
         let (data, response) = try await session.data(for: request)

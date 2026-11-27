@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import XCTest
-@testable import GPTVoice
+@testable import Bolo
 
 final class HotkeySpecTests: XCTestCase {
     func testCommandSpaceCanBeChosenWhenTheSystemShortcutIsDisabled() {

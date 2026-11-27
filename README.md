@@ -1,32 +1,30 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
-    <img src="docs/assets/readme-hero-light.png" alt="GPT Voice — Dictate into any app on your Mac" width="100%">
+    <img src="docs/assets/readme-hero-light.png" alt="Bolo — Dictate into any app on your Mac" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://entropyconquers.github.io/gpt-voice/">Website</a> ·
-  <a href="https://github.com/entropyconquers/gpt-voice/releases">Mac releases</a> ·
+  <a href="website/README.md">Website</a> ·
+  <a href="#install">Install</a> ·
   <a href="#see-it-in-action">Watch the demo</a> ·
   <a href="LICENSE">MIT license</a>
 </p>
 
-# GPT Voice
+# Bolo
 
 ChatGPT transcription in a small Mac menu bar app. Press a shortcut, speak, and put the transcript into your text field.
 Use it with T3 Code, Codex CLI, your editor, or another app. It never submits the text for you.
 
 I built this after moving from the Codex app to T3 Code and missing ChatGPT's dictation workflow.
-GPT Voice uses your existing ChatGPT sign-in through Codex CLI. It needs no separate API key.
+Bolo uses your existing ChatGPT sign-in through Codex CLI. It needs no separate API key.
 
 > Independent project. Not affiliated with OpenAI or T3 Code. Transcription uses a private ChatGPT endpoint that can change. Access and limits can vary by account.
 
 ## See it in action
 
-https://github.com/user-attachments/assets/36b7513d-20c9-493e-bf01-f5ebfedf5899
-
-[Watch or download the MP4](docs/media/GPT-Voice-Promo.mp4).
+[Watch or download the MP4](docs/media/Bolo-Promo.mp4).
 This is a staged promo with synthetic speech by [ElevenLabs](https://elevenlabs.io/), not a transcription benchmark.
 Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media credits](THIRD_PARTY_NOTICES.md).
 
@@ -34,16 +32,11 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 
 **Requirements:** macOS 13 or later, internet access, [Codex CLI](https://developers.openai.com/codex/cli/), and a ChatGPT account with access to the transcription service.
 
-1. Download the DMG from [Releases](https://github.com/entropyconquers/gpt-voice/releases).
-2. Open it. Drag **GPT Voice** to **Applications**.
-3. Open GPT Voice from Applications.
-4. Reuse your existing session, or select **Sign in with ChatGPT**.
-5. Grant microphone access. Grant Accessibility access for automatic paste, or choose manual paste.
-6. Choose a shortcut and try the practice recording.
-
-**Mac download:** [v0.1.4 — Apple Silicon and Intel](https://github.com/entropyconquers/gpt-voice/releases/download/v0.1.4/GPT-Voice-0.1.4-universal.dmg).
-
-If macOS shows a verification warning, ignore it and open **System Settings → Privacy & Security → Open Anyway**. You can also [build from source](#build-from-source).
+1. [Build and install Bolo from this checkout](#build-from-source).
+2. Open Bolo from Applications.
+3. Reuse your existing session, or select **Sign in with ChatGPT**.
+4. Grant microphone access. Grant Accessibility access for automatic paste, or choose manual paste.
+5. Choose a shortcut and try the practice recording.
 
 ## A small tool that stays out of the way
 
@@ -60,23 +53,21 @@ Audio goes to ChatGPT for transcription. This is not an offline tool. [Read the 
 
 ## Build from source
 
-Install Xcode Command Line Tools and Python 3, then run:
+Install Xcode Command Line Tools and Python 3, then run these commands from the project directory.
 
 ```sh
-git clone https://github.com/entropyconquers/gpt-voice.git
-cd gpt-voice
 swift test
 ./scripts/build.sh --install
 ```
 
-The app appears in `~/Applications/GPT Voice.app`.
+The app appears in `~/Applications/Bolo.app`.
 To build both Apple Silicon and Intel support, run `./scripts/build.sh --universal`.
 Local builds use ad hoc signing by default. Keep a stable certificate across updates if you need persistent permission grants.
 [Build and release details](docs/RELEASING.md).
 
 ## Questions
 
-**Do I need an API key?** No. GPT Voice reuses the file-backed ChatGPT session from Codex CLI.
+**Do I need an API key?** No. Bolo reuses the file-backed ChatGPT session from Codex CLI.
 
 **Does it work with every ChatGPT subscription?** This is not verified. The private endpoint can restrict access or change behavior.
 

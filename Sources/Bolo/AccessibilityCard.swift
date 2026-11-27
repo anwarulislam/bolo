@@ -89,7 +89,7 @@ struct AccessibilityCard: View {
 
             if recoveryExpanded {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("After an update, macOS can keep an old entry that no longer matches this app. In System Settings, remove GPT Voice with −, add this app with +, then reopen GPT Voice.")
+                    Text("After an update, macOS can keep an old entry that no longer matches this app. In System Settings, remove Bolo with −, add this app with +, then reopen Bolo.")
                         .font(AppType.detail)
                         .foregroundStyle(.secondary)
                         .lineSpacing(2)
@@ -97,7 +97,7 @@ struct AccessibilityCard: View {
                         .frame(maxWidth: 520, alignment: .leading)
                     Button("Show this app") { model.revealAppInFinder() }
                         .buttonStyle(AppButtonStyle(kind: .quiet, small: true))
-                        .accessibilityLabel("Show GPT Voice in Finder")
+                        .accessibilityLabel("Show Bolo in Finder")
                         .padding(.leading, -10)
                 }
                 .padding(.leading, 14)

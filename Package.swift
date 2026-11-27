@@ -2,14 +2,14 @@
 import PackageDescription
 
 let package = Package(
-    name: "GPTVoice",
+    name: "Bolo",
     platforms: [.macOS(.v13)],
-    products: [.executable(name: "GPTVoice", targets: ["GPTVoice"])],
+    products: [.executable(name: "Bolo", targets: ["Bolo"])],
     targets: [
         .target(name: "DictationCore"),
-        .executableTarget(name: "GPTVoice", dependencies: ["DictationCore"],
+        .executableTarget(name: "Bolo", dependencies: ["DictationCore"],
                           resources: [.copy("Resources/Fonts")]),
         .testTarget(name: "DictationCoreTests", dependencies: ["DictationCore"]),
-        .testTarget(name: "DictationAppTests", dependencies: ["GPTVoice"])
+        .testTarget(name: "DictationAppTests", dependencies: ["Bolo"])
     ]
 )

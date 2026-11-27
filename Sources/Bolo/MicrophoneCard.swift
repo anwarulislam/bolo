@@ -21,7 +21,7 @@ struct MicrophoneCard: View {
             }
         case .denied:
             StatusRow(tone: .problem, symbol: "mic.slash.fill", title: "Microphone blocked",
-                      detail: "Turn on GPT Voice in Privacy & Security > Microphone.") {
+                      detail: "Turn on Bolo in Privacy & Security > Microphone.") {
                 settingsButton
                 recheck
             }

@@ -1,6 +1,6 @@
 import Carbon.HIToolbox
 import XCTest
-@testable import GPTVoice
+@testable import Bolo
 
 final class GlobalShortcutTests: XCTestCase {
     @MainActor

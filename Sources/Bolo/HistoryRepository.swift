@@ -11,14 +11,25 @@ actor HistoryRepository {
     }
 
     private let fileURL: URL
+    private let legacyFileURL: URL?
     private var entries: [HistoryEntry] = []
     private var loaded = false
 
-    init(fileURL: URL) { self.fileURL = fileURL }
+    init(fileURL: URL, legacyFileURL: URL? = nil) {
+        self.fileURL = fileURL
+        self.legacyFileURL = legacyFileURL
+    }
 
     func perform(_ change: Change) -> HistorySnapshot {
         do {
             if !loaded {
+                let manager = FileManager.default
+                if let legacyFileURL, !manager.fileExists(atPath: fileURL.path),
+                   manager.fileExists(atPath: legacyFileURL.path) {
+                    try manager.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+                    try manager.moveItem(at: legacyFileURL, to: fileURL)
+                }
                 if FileManager.default.fileExists(atPath: fileURL.path) {
                     let document = try JSONDecoder().decode(HistoryDocument.self, from: Data(contentsOf: fileURL))
                     guard document.version == 1 else {
@@ -46,7 +57,7 @@ actor HistoryRepository {
             try save()
             return HistorySnapshot(entries: entries, errorMessage: nil)
         } catch {
-            return HistorySnapshot(entries: entries, errorMessage: "Changes are not saved yet. Keep GPT Voice open and try again.")
+            return HistorySnapshot(entries: entries, errorMessage: "Changes are not saved yet. Keep Bolo open and try again.")
         }
     }
 

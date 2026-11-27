@@ -1,6 +1,6 @@
-# How GPT Voice works
+# How Bolo works
 
-GPT Voice is a native Swift app with AppKit windows and SwiftUI content.
+Bolo is a native Swift app with AppKit windows and SwiftUI content.
 It does not contain extracted ChatGPT application code or a local transcription model.
 The implementation sends a request shaped like the transcription request observed in the ChatGPT desktop app.
 
@@ -11,11 +11,11 @@ The implementation sends a request shaped like the transcription request observe
 5. The app pastes it into the original app, or copies it for manual paste.
 
 `Sources/DictationCore` owns credentials, request construction, token renewal and transcript handling.
-`Sources/GPTVoice` owns recording, shortcuts, paste delivery, settings and the recording pill.
+`Sources/Bolo` owns recording, shortcuts, paste delivery, settings and the recording pill.
 `Tests` covers request behavior, empty speech, shortcut ownership, practice mode and overlay lifecycle.
 
 Sign-in and token renewal use the installed Codex CLI app-server protocol.
-GPT Voice reads the resulting file-backed ChatGPT session. API-key authentication is not supported.
+Bolo reads the resulting file-backed ChatGPT session. API-key authentication is not supported.
 The current implementation does not read Codex sessions stored only in the macOS Keychain.
 
 The service route is `https://chatgpt.com/backend-api/transcribe`.
