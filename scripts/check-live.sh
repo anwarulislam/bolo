@@ -3,8 +3,7 @@ set -euo pipefail
 
 project_dir="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_dir"
-binary_dir=$(swift build -c release --show-bin-path)
-binary="$binary_dir/Bolo"
+binary="$project_dir/dist/Bolo.app/Contents/MacOS/Bolo"
 [[ -x "$binary" ]] || { echo "Build the app first with ./scripts/build.sh" >&2; exit 1; }
 sample_dir=$(mktemp -d -t codex-dictation-check)
 trap 'rm -rf "$sample_dir"' EXIT

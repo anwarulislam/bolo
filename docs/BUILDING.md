@@ -1,27 +1,26 @@
 # Build Bolo on macOS
 
-Run the commands below from the repository root, where `Package.swift` lives. Use macOS 13 or later, Xcode Command Line Tools with Swift 5.9 or later, and Python 3.
+Run the commands below from the repository root, on macOS 13 or later with stable Rust, Xcode Command Line Tools and Python 3.
 
 ## Development build
 
 Build the debug executable and run the tests after a code change.
 
 ```sh
-swift build -c debug
-swift test
+cargo build --locked
+cargo test --locked
 ```
 
 To launch the debug build with Settings open, first quit any running copy of Bolo from its menu bar icon so it releases the global shortcut. Then start the app.
 
 ```sh
-swift run -c debug Bolo --show-settings
+cargo run --locked -- --show-settings
 ```
 
-Use SwiftPM’s build path to run diagnostics without opening a window.
+Run diagnostics without opening a window.
 
 ```sh
-debug_dir="$(swift build -c debug --show-bin-path)"
-"$debug_dir/Bolo" --diagnose
+cargo run --locked -- --diagnose
 ```
 
 For end-to-end testing of microphone permission, Accessibility, and automatic paste, use the app bundle below. macOS can assign a different permission context to an executable launched from Terminal.
@@ -35,7 +34,7 @@ Build an optimized app for the current Mac and open it.
 open dist/Bolo.app
 ```
 
-The script packages the fonts, voice helpers, and app icon, then signs the bundle and runs a launch check. It reads the app version from `VERSION` and the build number from `BUILD_NUMBER`. Local builds use ad hoc signing by default.
+The script packages the local window resources, fonts and app icon, then signs the bundle and runs a launch check. It reads the app version from `VERSION` and the build number from `BUILD_NUMBER`. Local builds use ad hoc signing by default. The build checks that the complete signed bundle is at most 3,000,000 bytes.
 
 | Goal | Command | Output |
 | --- | --- | --- |
@@ -43,7 +42,7 @@ The script packages the fonts, voice helpers, and app icon, then signs the bundl
 | Build and install for your user | `./scripts/build.sh --install` | `dist/Bolo.app` and `~/Applications/Bolo.app` |
 | Build for Apple Silicon and Intel | `./scripts/build.sh --universal` | `dist/Bolo.app` with `arm64` and `x86_64` slices |
 
-After a universal build, verify both architectures and the signature.
+Install both Rust targets with `rustup target add aarch64-apple-darwin x86_64-apple-darwin` before building a universal app. After a universal build, verify both architectures and the signature.
 
 ```sh
 lipo -archs dist/Bolo.app/Contents/MacOS/Bolo

@@ -6,12 +6,19 @@ on:
 permissions:
   contents: read
 jobs:
-  swift:
+  rust:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test
-        run: swift test
+      - name: Test, lint and package
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup component add clippy rustfmt
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          ./scripts/build.sh
       - name: Check release scripts
         run: |
           bash -n scripts/build.sh

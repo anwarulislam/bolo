@@ -35,3 +35,5 @@ website/.openai/
 
 # Launch drafts remain local until the author posts them.
 marketing/
+
+/target/

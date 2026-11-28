@@ -6,7 +6,7 @@ An App Store Connect app record, TestFlight build and App Store listing are not 
 ## Build
 
 1. Update `VERSION` and increase `BUILD_NUMBER`.
-2. Run `swift test`.
+2. Run `cargo test --locked`.
 3. Set `BOLO_SIGNING_IDENTITY` to the intended signing identity.
 4. Run `./scripts/build.sh --universal`.
 

@@ -54,15 +54,15 @@ Audio goes to ChatGPT for transcription. This is not an offline tool. [Read the 
 
 ## Build from source
 
-Install Xcode Command Line Tools and Python 3, then run these commands from the project directory.
+Install stable Rust, Xcode Command Line Tools and Python 3, then run these commands from the project directory.
 
 ```sh
-swift test
+cargo test --locked
 ./scripts/build.sh --install
 ```
 
 The app appears in `~/Applications/Bolo.app`.
-To build both Apple Silicon and Intel support, run `./scripts/build.sh --universal`.
+To build both Apple Silicon and Intel support, install both Rust targets with `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and run `./scripts/build.sh --universal`.
 Local builds use ad hoc signing by default. Keep a stable certificate across updates if you need persistent permission grants.
 [Build and release details](docs/RELEASING.md).
 

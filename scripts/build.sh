@@ -19,22 +19,33 @@ build_number=$(cat BUILD_NUMBER)
 check_launch() {
   python3 - "$1/Contents/MacOS/Bolo" <<'PYTHON'
 import json, subprocess, sys
+from pathlib import Path
+bundle = Path(sys.argv[1]).parents[2]
+size = sum(p.stat().st_size for p in bundle.rglob("*") if p.is_file())
+if size > 3_000_000:
+    sys.exit(f"The signed app exceeds the 3 MB budget ({size:,} bytes).")
 try:
     result = subprocess.run([sys.argv[1], "--diagnose"], capture_output=True, timeout=8, check=True)
-    json.loads(result.stdout)
+    diagnostics = json.loads(result.stdout)
+    if not all(diagnostics["bundledFonts"].values()):
+        sys.exit("The packaged app could not load all bundled fonts.")
+    print(f"Signed app bundle: {size:,} bytes")
 except (subprocess.SubprocessError, ValueError) as error:
     sys.exit(f"The new app did not pass its launch check. Existing apps were kept. {error}")
 PYTHON
 }
+export MACOSX_DEPLOYMENT_TARGET=13.0
+target_dir="${CARGO_TARGET_DIR:-$project_dir/target}"
 if $universal; then
-  swift build -c release --arch arm64 --scratch-path .build/release-arm64
-  swift build -c release --arch x86_64 --scratch-path .build/release-x86_64
-  binary_dir=$(swift build -c release --arch arm64 --scratch-path .build/release-arm64 --show-bin-path)
-  intel_binary_dir=$(swift build -c release --arch x86_64 --scratch-path .build/release-x86_64 --show-bin-path)
+  cargo build --release --locked --target aarch64-apple-darwin
+  cargo build --release --locked --target x86_64-apple-darwin
+  binary_dir="$target_dir/aarch64-apple-darwin/release"
+  intel_binary_dir="$target_dir/x86_64-apple-darwin/release"
 else
-  swift build -c release
-  binary_dir=$(swift build -c release --show-bin-path)
+  cargo build --release --locked
+  binary_dir="$target_dir/release"
 fi
+mkdir -p "$project_dir/.build"
 build_staging_dir=$(mktemp -d "$project_dir/.build/bolo-bundle.XXXXXX")
 trap 'rm -rf "$build_staging_dir"' EXIT
 app_dir="$build_staging_dir/Bolo.app"
@@ -47,22 +58,8 @@ if $universal; then
 else
   cp "$binary_dir/Bolo" "$app_dir/Contents/MacOS/Bolo"
 fi
-resource_bundle="$binary_dir/Bolo_Bolo.bundle"
-if [[ -d "$resource_bundle" ]]; then
-  rm -rf "$app_dir/Contents/Resources/Bolo_Bolo.bundle"
-  ditto "$resource_bundle" "$app_dir/Contents/Resources/Bolo_Bolo.bundle"
-fi
-icon_dir="$project_dir/.build/AppIcon.iconset"
-mkdir -p "$icon_dir"
-swift scripts/generate-icon.swift "$icon_dir/icon_512x512@2x.png" 1024
-for icon_size in 16 32 128 256 512; do
-  sips -z "$icon_size" "$icon_size" "$icon_dir/icon_512x512@2x.png" --out "$icon_dir/icon_${icon_size}x${icon_size}.png" >/dev/null
-  retina_size=$((icon_size * 2))
-  if [[ "$retina_size" != "1024" ]]; then
-    sips -z "$retina_size" "$retina_size" "$icon_dir/icon_512x512@2x.png" --out "$icon_dir/icon_${icon_size}x${icon_size}@2x.png" >/dev/null
-  fi
-done
-iconutil -c icns "$icon_dir" -o "$app_dir/Contents/Resources/AppIcon.icns"
+ditto "$project_dir/resources" "$app_dir/Contents/Resources"
+cp "$project_dir/packaging/AppIcon.icns" "$app_dir/Contents/Resources/"
 cat > "$app_dir/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

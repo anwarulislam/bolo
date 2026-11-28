@@ -5,9 +5,9 @@ Small fixes can go directly to a pull request.
 
 ## Local setup
 
-1. Install Xcode Command Line Tools and Python 3 on macOS 13 or later.
+1. Install stable Rust, Xcode Command Line Tools and Python 3 on macOS 13 or later.
 2. Clone this repository.
-3. Run `swift test`.
+3. Run `cargo test --locked`.
 4. Run `./scripts/build.sh` to create `dist/Bolo.app`.
 
 Use `./scripts/build.sh --install` to install your build in `~/Applications`.
@@ -20,7 +20,7 @@ Do not commit certificates, keys, or credentials.
 
 ## Checks
 
-- Run `swift test` after a behavior change.
+- Run `cargo test --locked` after a behavior change.
 - Check the actual app in light and dark mode after a UI change.
 - Keep temporary capture files and account data out of tests and issues.
 - Explain what changed, why, and how you checked it in your pull request.

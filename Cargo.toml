@@ -1,0 +1,39 @@
+[package]
+name = "bolo"
+version = "0.1.4"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+base64 = "0.22"
+block2 = "0.6"
+curl = { version = "0.4", default-features = false }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "block2", "libc", "objc2-core-foundation", "objc2-quartz-core", "NSAccessibility", "NSAccessibilityConstants", "NSAlert", "NSAppearance", "NSApplication", "NSBitmapImageRep",
+    "NSButton", "NSControl", "NSEvent", "NSFont", "NSGraphics", "NSImageRep", "NSMenu", "NSMenuItem",
+    "NSPanel", "NSPasteboard", "NSPasteboardItem", "NSRunningApplication", "NSScreen", "NSSound",
+    "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "NSWorkspace",
+] }
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["AVCaptureDevice", "AVMediaFormat", "block2"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioRecorder", "AVAudioSettings"] }
+objc2-foundation = "0.3"
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["CALayer","objc2-core-foundation"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["SMAppService","objc2","objc2-foundation"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["WKWebsiteDataStore", "WKFrameInfo", "WKNavigation","objc2-core-foundation","WKWebView", "WKWebViewConfiguration", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKUserContentController", "objc2-app-kit", "block2"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[[bin]]
+name = "Bolo"
+path = "src/main.rs"

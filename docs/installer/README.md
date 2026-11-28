@@ -24,7 +24,7 @@ The background is light in both system appearances, because Finder does not swap
 ## Regenerate
 
 ```sh
-swift docs/installer/render-background.swift Sources/Bolo/Resources/Fonts docs/installer
+swift docs/installer/render-background.swift resources/Fonts docs/installer
 tiffutil -cathidpicheck docs/installer/background.png docs/installer/background@2x.png -out docs/installer/background.tiff
 ```
 
