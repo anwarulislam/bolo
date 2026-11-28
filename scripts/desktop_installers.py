@@ -23,7 +23,8 @@ def windows_installer(stage, output, version):
     subprocess.run(
         [
             compiler,
-            flag + f"PAYLOAD={stage.resolve()}",
+            flag + f"BOLO_EXE={stage.resolve() / 'Bolo.exe'}",
+            flag + f"NOTICES={stage.resolve() / 'Notices.zip'}",
             flag + f"OUTPUT={output.resolve()}",
             flag + f"VERSION={version}",
             ROOT / "packaging/windows/bolo.nsi",

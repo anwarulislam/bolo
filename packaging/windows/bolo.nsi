@@ -64,8 +64,8 @@ Section "Bolo"
     ${EndIf}
   ${EndIf}
   SetOutPath "$INSTDIR"
-  File "${PAYLOAD}/Bolo.exe"
-  File "${PAYLOAD}/Notices.zip"
+  File "${BOLO_EXE}"
+  File "${NOTICES}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$SMPROGRAMS\Bolo.lnk" "$INSTDIR\Bolo.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bolo" "DisplayName" "Bolo"
