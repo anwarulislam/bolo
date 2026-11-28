@@ -1,0 +1,92 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png">
+    <img src="docs/assets/readme-hero-light.png" alt="Bolo — Dictate into any app on your Mac" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="website/README.md">Website</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#see-it-in-action">Watch the demo</a> ·
+  <a href="LICENSE">MIT license</a>
+</p>
+
+# Bolo
+
+ChatGPT transcription from the macOS menu bar or the Windows and Linux system tray. Press a shortcut, speak, and put the transcript into your text field.
+Use it with T3 Code, Codex CLI, your editor, or another app. It never submits the text for you.
+
+I built this after moving from the Codex app to T3 Code and missing ChatGPT's dictation workflow.
+Bolo uses your existing ChatGPT sign-in through Codex CLI. It needs no separate API key.
+
+> Independent project. Not affiliated with OpenAI or T3 Code. Transcription uses a private ChatGPT endpoint that can change. Access and limits can vary by account.
+
+## See it in action
+
+[Watch or download the MP4](docs/media/Bolo-Promo.mp4).
+This is a staged promo with synthetic speech by [ElevenLabs](https://elevenlabs.io/), not a transcription benchmark.
+Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media credits](THIRD_PARTY_NOTICES.md).
+
+## Install
+
+All platforms need internet access and a file-backed ChatGPT sign-in through Codex CLI. macOS requires version 13 or later. Windows uses the system WebView2 runtime. Linux uses GTK 3 and WebKitGTK 4.1. [Build and installation instructions for each platform](docs/BUILDING.md).
+
+1. Download the package for your operating system from [GitHub Releases](https://github.com/anwarulislam/bolo/releases), or [build Bolo from source](#build-from-source).
+2. Open Bolo from Applications on macOS, or launch the extracted Bolo executable on Windows or Linux.
+3. Reuse your existing session, or select **Sign in with ChatGPT**.
+4. Allow microphone access. On macOS, grant Accessibility access for automatic paste. On Wayland, use Ctrl+V to paste.
+5. Choose a shortcut and try the practice recording.
+
+## A small tool that stays out of the way
+
+- Push to talk. Hold either **Option (⌥)** key on macOS or **Alt** key on Windows and X11 on its own, speak when the listening bar appears, and release to transcribe. You can turn this off in **Settings → Shortcut**.
+- A configurable global shortcut. Record a key combination or two quick taps of Command, Control, Option, or Shift. Bolo remembers the side and order, such as **Double Right Command** or **Left Option → Right Option**. The default is **Control–Option–Space** on macOS or **Ctrl+Alt+Space** on Windows and Linux. On Wayland, approve a chord through the desktop shortcut dialog.
+- A compact recording pill with input level, elapsed time, cancel and stop.
+- Automatic paste on macOS, Windows and X11. For manual paste use **Command–V** on macOS or **Ctrl+V** on Windows and Linux.
+- Onboarding with permission recovery and an in-app practice step.
+- System, Light and Dark themes, seven accent colors and top or bottom pill placement.
+- Optional sound cues and launch at login. Launch at login starts off.
+- Short result notices that fade away. Local transcript history with copy and delete controls.
+
+History saves successful transcriptions on this computer with their date, time, and known destination app. Copy any entry, delete one, or clear all.
+Audio goes to ChatGPT for transcription. This is not an offline tool. [Read the privacy notes](docs/PRIVACY.md).
+
+## Build from source
+
+For development, install stable Rust and the [native prerequisites](docs/BUILDING.md), then run `cargo run --locked -- --show-settings` from the project directory.
+
+To package Windows or Linux, run `python scripts/package-desktop.py` on Windows or `python3 scripts/package-desktop.py` on Linux. The archive appears in `dist`. The packager checks that the unpacked application and its bundled files fit within 3,000,000 bytes. The system webview and other OS libraries are separate.
+
+On macOS, install Xcode Command Line Tools and Python 3, then run:
+
+```sh
+cargo test --locked
+./scripts/build.sh --install
+```
+
+The app appears in `~/Applications/Bolo.app`.
+To build both Apple Silicon and Intel support, install both Rust targets with `rustup target add aarch64-apple-darwin x86_64-apple-darwin` and run `./scripts/build.sh --universal`.
+Local builds use ad hoc signing by default. Keep a stable certificate across updates if you need persistent permission grants.
+[Build and release details](docs/RELEASING.md).
+
+## Questions
+
+**Do I need an API key?** No. Bolo reuses the file-backed ChatGPT session from Codex CLI.
+
+**Does it work with every ChatGPT subscription?** This is not verified. The private endpoint can restrict access or change behavior.
+
+**Does ChatGPT need to be running?** No. Codex CLI supplies the shared session.
+
+**Does it work offline?** No. Audio is sent to ChatGPT.
+
+**Can I use Command–Space?** Yes, if Spotlight and other apps release that shortcut. The app checks conflicts before saving it.
+
+**Why does Accessibility still show as missing?** A changed local signature can invalidate an old grant. See [troubleshooting](docs/TROUBLESHOOTING.md).
+
+## Project
+
+[How it works](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Privacy](docs/PRIVACY.md)
+
+The app code is [MIT licensed](LICENSE). Third-party assets keep their original terms.
+ChatGPT and OpenAI are trademarks of OpenAI. T3 Code belongs to its respective owners.

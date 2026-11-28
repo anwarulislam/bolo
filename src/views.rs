@@ -1,0 +1,1053 @@
+use crate::model::{Connection, Model, Phase};
+#[cfg(target_os = "macos")]
+use base64::{Engine, engine::general_purpose::STANDARD};
+#[cfg(target_os = "macos")]
+use bolo::platform::s;
+use bolo::{
+    history::Delivery,
+    platform::{choice, pref, version},
+};
+#[cfg(target_os = "macos")]
+use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+#[cfg(target_os = "macos")]
+use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSDateFormatterStyle, NSDictionary};
+#[cfg(target_os = "macos")]
+use std::{cell::RefCell, collections::HashMap};
+pub const PAGES: [(&str, &str); 6] = [
+    ("Home", "house"),
+    ("History", "clock.arrow.circlepath"),
+    ("Shortcut", "command"),
+    ("Appearance", "circle.lefthalf.filled"),
+    ("Preferences", "slider.horizontal.3"),
+    ("Privacy", "hand.raised"),
+];
+pub const STEPS: [&str; 5] = ["Connect", "Access", "Shortcut", "Try it", "Ready"];
+pub const ACCENTS: [(&str, &str, &str); 7] = [
+    ("system", "Graphite", "#777"),
+    ("blue", "Blue", "#2563eb"),
+    ("violet", "Violet", "#7c3aed"),
+    ("rose", "Rose", "#e11d48"),
+    ("amber", "Amber", "#b45309"),
+    ("green", "Green", "#15803d"),
+    ("teal", "Teal", "#0f766e"),
+];
+fn esc(t: &str) -> String {
+    t.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+#[cfg(not(target_os = "macos"))]
+#[path = "portable/view_helpers.rs"]
+mod portable;
+#[cfg(not(target_os = "macos"))]
+use portable::symbol;
+fn os_text(mac: &'static str, desktop: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") {
+        mac
+    } else {
+        desktop
+    }
+}
+#[cfg(target_os = "macos")]
+fn symbol(name: &'static str) -> String {
+    thread_local! {
+        static ICONS: RefCell<HashMap<&'static str, Option<String>>> = RefCell::default();
+    }
+    ICONS.with_borrow_mut(|icons| {
+        icons.entry(name).or_insert_with(|| {
+            let image = NSImage::imageWithSystemSymbolName_accessibilityDescription(&s(name), None)?;
+            let tiff = image.TIFFRepresentation()?;
+            let bitmap = NSBitmapImageRep::imageRepWithData(&tiff)?;
+            let data = unsafe {
+                bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &NSDictionary::new())
+            }?;
+            Some(format!(
+                "<i aria-hidden='true' class='icon' style=\"--symbol:url(data:image/png;base64,{})\"></i>",
+                STANDARD.encode(data.to_vec())
+            ))
+        }).clone().unwrap_or_default()
+    })
+}
+fn button(label: &str, action: &str, style: &str) -> String {
+    format!(
+        "<button class='{style}' data-action='{}'>{}</button>",
+        esc(action),
+        esc(label)
+    )
+}
+fn icon_button(label: &str, action: &str, name: &'static str, style: &str) -> String {
+    format!(
+        "<button class='{style}' title='{label}' aria-label='{label}' data-action='{action}'>{}</button>",
+        symbol(name)
+    )
+}
+fn group(title: &str, rows: &str) -> String {
+    let title = if title.is_empty() {
+        String::new()
+    } else {
+        format!("<h2>{title}</h2>")
+    };
+    format!("<section class='section'>{title}<div class='group'>{rows}</div></section>")
+}
+fn row(title: &str, detail: &str, controls: &str) -> String {
+    status_row("", title, detail, controls)
+}
+fn status_row(icon: &str, title: &str, detail: &str, controls: &str) -> String {
+    let note = if detail.is_empty() {
+        String::new()
+    } else {
+        format!("<div class='detail'>{}</div>", esc(detail))
+    };
+    format!(
+        "<div class='row'>{icon}<div><strong>{}</strong>{note}</div><div class='controls'>{controls}</div></div>",
+        esc(title)
+    )
+}
+fn disclosure(label: &str, text: &str) -> String {
+    format!(
+        "<details class='disclosure'><summary>{}</summary><p>{}</p></details>",
+        esc(label),
+        esc(text)
+    )
+}
+fn toggle(label: &str, key: &str, on: bool) -> String {
+    format!(
+        "<button class='switch' role='switch' aria-label='{label}' aria-checked='{on}' data-action='{key}'><i></i></button>"
+    )
+}
+fn caps(m: &Model) -> String {
+    format!(
+        "<span class='caps'>{}</span>",
+        m.key
+            .caps()
+            .iter()
+            .map(|t| format!("<kbd>{}</kbd>", esc(t)))
+            .collect::<String>()
+    )
+}
+fn mark() -> String {
+    format!(
+        "<span class='mark'>{}</span>",
+        [26, 50, 70, 44, 22]
+            .map(|h| format!("<i style='height:{h}%'></i>"))
+            .join("")
+    )
+}
+fn tone(name: &'static str, class: &str) -> String {
+    format!("<span class='{class}'>{}</span>", symbol(name))
+}
+fn header(t: &str, n: &str) -> String {
+    let note = if n.is_empty() {
+        String::new()
+    } else {
+        format!("<p class='sub'>{}</p>", esc(n))
+    };
+    format!("<div><h1>{}</h1>{note}</div>", esc(t))
+}
+fn instructions(m: &Model) -> String {
+    if m.hold_enabled() {
+        os_text(
+            "Hold Option to speak. Release to transcribe.",
+            "Hold Alt to speak. Release to transcribe.",
+        )
+        .into()
+    } else {
+        format!("Press {} to start. Press it again to stop.", m.key.label())
+    }
+}
+fn connection(m: &Model) -> String {
+    let check = icon_button("Check sign-in again", "refresh", "arrow.clockwise", "quiet");
+    let (title, detail, controls, icon) = match m.connection {
+        Connection::Connected => (
+            "Connected to ChatGPT",
+            "",
+            check,
+            tone("checkmark.circle.fill", "good"),
+        ),
+        Connection::Expired => (
+            "ChatGPT sign-in expired",
+            "It renews on your next dictation.",
+            button("Renew now", "renew", ""),
+            tone("clock.fill", "warn"),
+        ),
+        Connection::Login => (
+            "Waiting for your browser",
+            "Finish signing in to ChatGPT, then come back.",
+            button("Cancel", "cancel-auth", ""),
+            "<i class='spin'></i>".into(),
+        ),
+        Connection::Renew => (
+            "Renewing ChatGPT sign-in",
+            "",
+            button("Cancel", "cancel-auth", ""),
+            "<i class='spin'></i>".into(),
+        ),
+        Connection::Missing if !m.cli => (
+            "Codex CLI not installed",
+            "Install Codex CLI to sign in, then check again.",
+            button("Install Codex", "docs", "") + &check,
+            tone("exclamationmark.circle.fill", "bad"),
+        ),
+        Connection::Missing => (
+            "Not signed in to ChatGPT",
+            "",
+            button("Sign in with ChatGPT", "sign-in", "primary"),
+            tone("exclamationmark.circle.fill", "warn"),
+        ),
+        Connection::Unreadable => (
+            "ChatGPT sign-in unreadable",
+            "Sign in again to repair it.",
+            button("Sign in with ChatGPT", "sign-in", ""),
+            tone("exclamationmark.triangle.fill", "bad"),
+        ),
+    };
+    let mut r = status_row(&icon, title, detail, &controls);
+    if !m.auth_error.is_empty() {
+        r += &row(
+            "Sign-in did not finish",
+            &m.auth_error,
+            &button("Try again", "sign-in", ""),
+        )
+    }
+    r
+}
+#[cfg(not(target_os = "macos"))]
+const PERMISSIONS: &str = "Bolo uses the default microphone during dictation. Automatic paste sends Ctrl+V to the original focused window when your desktop permits it.";
+#[cfg(target_os = "macos")]
+const PERMISSIONS: &str = "The microphone records only between your two shortcut presses. Accessibility lets the app press ⌘V in the app you were using. It never presses Return. macOS asks you to confirm each permission. This app cannot turn them on for you.";
+#[cfg(not(target_os = "macos"))]
+fn permissions(m: &Model, _setup: bool) -> String {
+    let mic = m.mic == "authorized";
+    let mut rows = status_row(
+        &tone(
+            if mic {
+                "checkmark.circle.fill"
+            } else {
+                "exclamationmark.circle.fill"
+            },
+            if mic { "good" } else { "warn" },
+        ),
+        "Microphone",
+        if mic {
+            "Default input device available"
+        } else {
+            "Choose a recording device in sound settings."
+        },
+        &button("Open Settings", "mic-settings", "quiet"),
+    );
+    let automatic = pref("automaticPaste", true);
+    rows += &status_row(
+        &symbol("doc.on.clipboard"),
+        "Automatic paste",
+        if !m.ax {
+            "This desktop uses manual paste. Press Ctrl+V after dictation."
+        } else if automatic {
+            "On"
+        } else {
+            "Off"
+        },
+        &button("Preferences", "preferences", "quiet"),
+    );
+    rows
+}
+#[cfg(target_os = "macos")]
+fn permissions(m: &Model, setup: bool) -> String {
+    let (title, detail, action) = match m.mic {
+        "authorized" => (
+            "Microphone",
+            "",
+            format!(
+                "Allowed {}",
+                icon_button(
+                    "Check microphone again",
+                    "refresh",
+                    "arrow.clockwise",
+                    "quiet"
+                )
+            ),
+        ),
+        "notDetermined" => (
+            "Microphone",
+            "Required to hear you.",
+            button("Allow", "mic", ""),
+        ),
+        "restricted" => (
+            "Microphone restricted",
+            "A device policy or Screen Time blocks it. Ask the person who manages this Mac.",
+            button("Open Settings", "mic-settings", ""),
+        ),
+        _ => (
+            "Microphone blocked",
+            "Turn on Bolo in Privacy & Security > Microphone.",
+            button("Open Settings", "mic-settings", ""),
+        ),
+    };
+    let good = m.mic == "authorized";
+    let mut output = status_row(
+        &tone(
+            if good {
+                "checkmark.circle.fill"
+            } else {
+                "exclamationmark.circle.fill"
+            },
+            if good { "good" } else { "warn" },
+        ),
+        title,
+        detail,
+        &action,
+    );
+    let automatic = pref("automaticPaste", true);
+    if m.ax {
+        output += &status_row(
+            &tone("checkmark.circle.fill", "good"),
+            "Accessibility",
+            if automatic {
+                ""
+            } else {
+                "Automatic paste is off."
+            },
+            &if automatic {
+                "Allowed".into()
+            } else {
+                button("Turn on paste", "automaticPaste", "")
+            },
+        );
+    } else if !automatic {
+        output += &status_row(
+            &symbol("doc.on.clipboard"),
+            "Manual paste",
+            "Text is copied. You press ⌘V.",
+            &button("Use automatic paste", "automaticPaste", ""),
+        )
+    } else {
+        output += &status_row(
+            &symbol("circle.dashed"),
+            "Accessibility",
+            "Optional. Lets the app paste for you.",
+            &(button("Allow", "ax", "")
+                + &button("Open Settings", "ax-settings", "quiet")
+                + &icon_button(
+                    "Check Accessibility again",
+                    "refresh",
+                    "arrow.clockwise",
+                    "quiet",
+                )),
+        );
+        if setup {
+            output += &button("Skip and use manual paste", "automaticPaste", "quiet")
+        }
+        output += &format!(
+            "<details class='detail'><summary>Already turned on?</summary><p>After an update, macOS can keep an old entry that no longer matches this app. In System Settings, remove Bolo with −, add this app with +, then reopen Bolo.</p>{}</details>",
+            button("Show this app", "reveal", "quiet")
+        )
+    }
+    output
+}
+fn shortcuts(m: &Model) -> String {
+    let mut rows = row(
+        "Push to talk",
+        os_text(
+            "Hold either Option key to speak. Release to transcribe.",
+            "Hold either Alt key to speak. Release to transcribe.",
+        ),
+        &toggle("Push to talk", "pushToTalkEnabled", m.hold_enabled()),
+    );
+    #[cfg(target_os = "linux")]
+    if bolo::native::wayland() {
+        rows = row(
+            "Push to talk",
+            "This desktop reserves single modifier keys. Use the toggle shortcut to start and stop recording.",
+            "",
+        );
+    }
+    rows += &row("Toggle shortcut", "", &caps(m));
+    rows += &row(
+        "Change",
+        "Press a key combination, or tap two modifier keys in order. Left and right are saved separately.",
+        &button(
+            if m.recording_key {
+                "Press keys or tap twice. Esc cancels."
+            } else {
+                "Click to record"
+            },
+            if m.recording_key {
+                "end-capture"
+            } else {
+                "capture"
+            },
+            "",
+        ),
+    );
+    rows += &row(
+        "Presets",
+        "",
+        &(button(os_text("Command–Space", "Super–Space"), "command-space", "")
+            + &button("Default", "default-shortcut", "")),
+    );
+    rows += &match m.test {
+        "Listening" => row(
+            &format!("Press {}", m.key.label()),
+            "Microphone off",
+            &button("Cancel", "end-test", ""),
+        ),
+        "Received" => row(
+            "Shortcut received",
+            "Nothing was recorded.",
+            &button("Done", "end-test", ""),
+        ),
+        "Unavailable" => row(
+            "Cannot test the shortcut",
+            &m.key_error,
+            &button("Done", "end-test", ""),
+        ),
+        _ => row("Test shortcut", "", &button("Test", "test", "")),
+    };
+    let mut panel = group("", &rows);
+    if !m.key_error.is_empty() {
+        let controls = if m.key_error.contains("System Settings") {
+            button("Keyboard settings", "key-settings", "")
+        } else {
+            String::new()
+        };
+        panel += &group(
+            "",
+            &status_row(
+                &tone("exclamationmark.triangle.fill", "bad"),
+                "That shortcut cannot be used",
+                &m.key_error,
+                &controls,
+            ),
+        );
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        panel += &disclosure(
+            "Shortcut not responding?",
+            "Choose a different key combination if another app uses it. On Wayland, approve the shortcut in the desktop dialog or assign Bolo --toggle in keyboard settings.",
+        );
+    }
+    #[cfg(target_os = "macos")]
+    {
+        panel += &disclosure(
+            "Shortcut not responding?",
+            "Another app may use the same keys. Check ChatGPT and System Settings > Keyboard > Keyboard Shortcuts, or choose another shortcut. The recorder cannot capture keys macOS keeps, such as Command–Space. Use the preset for those.",
+        );
+    }
+    panel
+}
+fn segmented(key: &str, default: &str, opts: &[(&str, &str)]) -> String {
+    let selected = choice(key, default);
+    format!(
+        "<span class='seg'>{}</span>",
+        opts.iter()
+            .map(|(v, t)| format!(
+                "<button data-action='{key}:{v}' aria-pressed='{}'>{t}</button>",
+                selected == *v
+            ))
+            .collect::<String>()
+    )
+}
+fn appearance() -> String {
+    let mut rows = row(
+        "Theme",
+        "",
+        &segmented(
+            "theme",
+            "system",
+            &[("system", "System"), ("light", "Light"), ("dark", "Dark")],
+        ),
+    );
+    let current = choice("accent", "system");
+    let colors=ACCENTS.map(|(v,label,color)|format!("<button data-action='accent:{v}' class='swatch' style='background:{color}' title='{label}' aria-label='{label}' aria-pressed='{}'></button>",current==v)).join("");
+    rows += &row(
+        "Accent",
+        "",
+        &format!("<span class='swatches'>{colors}</span>"),
+    );
+    rows += &row(
+        "Bar position",
+        "",
+        &segmented(
+            "overlayPlacement",
+            "bottom",
+            &[("bottom", "Bottom"), ("top", "Top")],
+        ),
+    );
+    group("", &rows)
+        + &group(
+            "Recording bar",
+            &format!(
+                "<div class='samples padded'>{}{}</div>",
+                recording("0:12", false),
+                working("Transcribing", false, true)
+            ),
+        )
+}
+fn preferences(m: &Model) -> String {
+    let mut rows = String::new();
+    for (label, key, on, detail) in [
+        (
+            "Paste automatically",
+            "automaticPaste",
+            pref("automaticPaste", true),
+            if m.ax {
+                ""
+            } else {
+                os_text(
+                    "Needs Accessibility. Until then, text is copied.",
+                    "Your desktop uses manual paste. Press Ctrl+V after dictation.",
+                )
+            },
+        ),
+        ("Sound cues", "soundCues", pref("soundCues", false), ""),
+        ("Open at login", "login", matches!(m.login, 1 | 2), ""),
+    ] {
+        rows += &row(label, detail, &toggle(label, key, on))
+    }
+    if !m.login_error.is_empty() || m.login == 2 {
+        rows += &row(
+            if m.login_error.is_empty() {
+                "Needs approval in Login Items"
+            } else {
+                "Login item problem"
+            },
+            &m.login_error,
+            &button("Open Login Items", "login-items", ""),
+        )
+    }
+    group("", &rows)
+}
+fn privacy(m: &Model) -> String {
+    let mut rows = String::new();
+    for (t, body, extra) in [
+        ("Audio", "Sent to ChatGPT for transcription.", ""),
+        (
+            "Recordings",
+            os_text(
+                "Temporary files on this Mac.",
+                "Temporary files on this computer.",
+            ),
+            "Deleted after a successful transcription or Cancel. A failed recording is kept for Retry until you quit.",
+        ),
+        (
+            "Transcripts",
+            os_text(
+                "Saved on this Mac. Delete any or all in History.",
+                "Saved on this computer. Delete any or all in History.",
+            ),
+            "",
+        ),
+        (
+            "Sign-in",
+            "Shared with Codex CLI.",
+            "Credentials stay in Codex CLI storage. This app makes no copy. To sign out, run “codex logout” in Terminal. This also signs out Codex CLI.",
+        ),
+    ] {
+        let d = if extra.is_empty() {
+            String::new()
+        } else {
+            disclosure(&format!("{t} details"), extra)
+        };
+        rows += &format!(
+            "<div class='row'><strong style='width:92px;flex:none'>{t}</strong><div class='detail'>{body}{d}</div></div>"
+        )
+    }
+    group("Your data", &rows)
+        + &format!(
+            "<div>{}{}</div><div class='row'>{}<strong>Bolo</strong><span class='detail'>Version {}</span><div class='controls'>{}</div></div>",
+            group("Permissions", &permissions(m, false)),
+            disclosure("About these permissions", PERMISSIONS),
+            mark(),
+            esc(&version()),
+            button("Codex CLI documentation", "docs", "quiet")
+        )
+}
+fn history(m: &Model) -> String {
+    let mut html = String::new();
+    if !m.history_error.is_empty() {
+        html += &row(
+            "",
+            &m.history_error,
+            &button("Try again", "retry-history", ""),
+        )
+    }
+    let Some(h) = &m.history else { return html };
+    if h.entries().is_empty() {
+        return html
+            + &group(
+                "",
+                &row(
+                    "No transcripts yet",
+                    &format!(
+                        "Dictate with {}. Each transcript is saved here, on this {}.",
+                        m.key.label(),
+                        os_text("Mac", "computer")
+                    ),
+                    "",
+                ),
+            );
+    }
+    let mut last = String::new();
+    let mut entries = String::new();
+    #[cfg(target_os = "macos")]
+    let cal = NSCalendar::currentCalendar();
+    #[cfg(target_os = "macos")]
+    let formatter = NSDateFormatter::new();
+    for entry in h.entries() {
+        #[cfg(not(target_os = "macos"))]
+        let (day, time) = portable::date_labels(entry.created_at);
+        #[cfg(target_os = "macos")]
+        let (day, time) = {
+            let date = NSDate::dateWithTimeIntervalSinceReferenceDate(entry.created_at);
+            let day = if cal.isDateInToday(&date) {
+                "Today".into()
+            } else if cal.isDateInYesterday(&date) {
+                "Yesterday".into()
+            } else {
+                formatter.setLocalizedDateFormatFromTemplate(&s(
+                    if cal.component_fromDate(objc2_foundation::NSCalendarUnit::Year, &date)
+                        == cal.component_fromDate(
+                            objc2_foundation::NSCalendarUnit::Year,
+                            &NSDate::date(),
+                        )
+                    {
+                        "EEEEMMMMd"
+                    } else {
+                        "yMMMMd"
+                    },
+                ));
+                esc(&formatter.stringFromDate(&date).to_string())
+            };
+            let time = NSDateFormatter::localizedStringFromDate_dateStyle_timeStyle(
+                &date,
+                NSDateFormatterStyle::NoStyle,
+                NSDateFormatterStyle::ShortStyle,
+            );
+            (day, time)
+        };
+        if day != last && !entries.is_empty() {
+            html += &group(&last, &entries);
+            entries.clear()
+        }
+        last = day;
+        let app = match &entry.delivery {
+            Delivery::Pasted { app_name: Some(n) } if !n.is_empty() => {
+                format!(" · Sent to {}", esc(n))
+            }
+            _ => String::new(),
+        };
+        let id = entry.id;
+        let copy = icon_button(
+            "Copy transcript",
+            &format!("copy:{id}"),
+            "doc.on.doc",
+            "quiet",
+        );
+        let del = icon_button(
+            "Delete transcript",
+            &format!("delete:{id}"),
+            "trash",
+            "quiet",
+        );
+        entries += &format!(
+            "<article class='entry' id='h{id}'><div class='meta'><time>{time}{app}</time>{copy}{del}</div><div class='transcript'>{}</div><button class='expand' hidden>Show more</button></article>",
+            esc(&entry.text)
+        );
+    }
+    html + &group(&last, &entries)
+}
+fn meter(live: bool) -> String {
+    format!(
+        "<span aria-label='Input level' class='meter {}'>{}</span>",
+        if live { "live-meter" } else { "" },
+        [10, 14, 18, 14, 10]
+            .map(|h| format!("<i style='--h:{h}'></i>"))
+            .join("")
+    )
+}
+fn recording(time: &str, live: bool) -> String {
+    format!(
+        "<span class='pill'><i class='rec'></i>{}<span class='timer {}'>{time}</span>{}{}</span>",
+        meter(live),
+        if live { "live-time" } else { "" },
+        icon_button(
+            "Cancel dictation",
+            if live { "cancel" } else { "" },
+            "xmark",
+            "round"
+        ),
+        icon_button(
+            "Stop and transcribe",
+            if live { "stop" } else { "" },
+            "stop.fill",
+            "round primary"
+        )
+    )
+}
+fn working(label: &str, live: bool, cancel: bool) -> String {
+    format!(
+        "<span class='pill'><i class='spin'></i><span style='min-width:96px'>{label}</span>{}</span>",
+        if cancel {
+            icon_button(
+                "Cancel dictation",
+                if live { "cancel" } else { "" },
+                "xmark",
+                "round",
+            )
+        } else {
+            String::new()
+        }
+    )
+}
+pub fn overlay(m: &Model) -> (String, f64, f64) {
+    let (body, w, h) = if m.help {
+        (
+            format!(
+                "<div class='notice'><div class='header'><strong>Copied to clipboard</strong>{}</div><div class='detail'>{}</div></div>",
+                icon_button("Dismiss paste help", "dismiss-help", "xmark", "quiet"),
+                os_text(
+                    "Press ⌘V to paste. Allow Accessibility in System Settings for automatic paste.",
+                    "Press Ctrl+V to paste the transcript into your app."
+                )
+            ),
+            320.,
+            92.,
+        )
+    } else {
+        match m.phase {
+            Phase::Recording => (recording(&clock(m.elapsed), true), 180., 40.),
+            Phase::Preparing | Phase::Transcribing | Phase::Pasting => (
+                working(&m.overlay, true, m.phase != Phase::Pasting),
+                181.,
+                40.,
+            ),
+            _ => {
+                let name = if m.overlay == "Pasted" || m.overlay == "Preview ready" {
+                    "checkmark.circle.fill"
+                } else if m.overlay == "No speech found" {
+                    "waveform.slash"
+                } else if m.phase == Phase::Failed {
+                    "exclamationmark.circle"
+                } else {
+                    "doc.on.clipboard"
+                };
+                (
+                    format!(
+                        "<span class='pill'>{}{}</span>",
+                        symbol(name),
+                        esc(&m.overlay)
+                    ),
+                    52. + m.overlay.chars().count() as f64 * 7.,
+                    40.,
+                )
+            }
+        }
+    };
+    (
+        format!("<div class='floating' role='status'>{body}</div>"),
+        w,
+        h,
+    )
+}
+pub fn clock(t: f64) -> String {
+    let n = t as u32;
+    format!("{}:{:02}", n / 60, n % 60)
+}
+pub fn settings(m: &Model, page: usize) -> String {
+    let mut nav = String::new();
+    for (i, (name, icon)) in PAGES.iter().enumerate() {
+        nav += &format!(
+            "<button class='{}' data-action='page:{i}' aria-current='{}'>{}{name}</button>",
+            if page == i { "selected" } else { "" },
+            page == i,
+            symbol(icon)
+        );
+    }
+    let intro = if page == 2 {
+        "Press it once to start dictation. Press it again to stop."
+    } else {
+        ""
+    };
+    let mut title = header(PAGES[page].0, intro);
+    if page == 1 && m.history.as_ref().is_some_and(|h| !h.entries().is_empty()) {
+        title = format!(
+            "<div class='header'>{title}{}</div>",
+            button("Clear all", "clear", "quiet")
+        )
+    }
+    let content = match page {
+        1 => history(m),
+        2 => shortcuts(m),
+        3 => appearance(),
+        4 => preferences(m),
+        5 => privacy(m),
+        _ => {
+            let actions = caps(m) + &button("Change", "page:2", "quiet");
+            let rows = connection(m) + &permissions(m, false) + &row("Shortcut", "", &actions);
+            let ins = instructions(m);
+            let foot = if m.ready() {
+                &ins
+            } else {
+                "Dictation works once the items marked here are fixed."
+            };
+            format!(
+                "<div>{}<p class='footnote'>{}</p></div>{}",
+                group("", &rows),
+                esc(foot),
+                disclosure(
+                    "How dictation works",
+                    &format!(
+                        "Click where you want the text. {ins} With automatic paste, the text goes where you clicked. Otherwise it is copied and you press {}.",
+                        os_text("⌘V", "Ctrl+V")
+                    )
+                )
+            )
+        }
+    };
+    let locked = m.phase.busy() && !matches!(page, 1 | 3);
+    let content = if locked {
+        format!(
+            "<div class='detail'>Finish the current dictation to change settings.</div><fieldset class='list' disabled>{content}</fieldset>"
+        )
+    } else {
+        content
+    };
+    format!(
+        "<div class='layout'><aside class='side'><div class='brand'>{}Bolo</div><nav>{nav}</nav></aside><main><div class='page'>{title}{content}</div></main></div>",
+        mark()
+    )
+}
+fn practice(m: &Model) -> String {
+    let r = if !m.practice && m.phase.busy() {
+        row(
+            "Another dictation is running",
+            "",
+            &button("Cancel it", "cancel", ""),
+        )
+    } else if !m.practice && !m.connection.usable() {
+        row(
+            "Sign in to ChatGPT first",
+            "",
+            &button("Go to Connect", "step:0", ""),
+        )
+    } else if !m.practice && m.mic != "authorized" {
+        row(
+            "Allow the microphone first",
+            "",
+            &button("Go to Access", "step:1", ""),
+        )
+    } else {
+        match if m.practice { m.phase } else { Phase::Idle } {
+            Phase::Recording => row("Listening", "", &recording(&clock(m.elapsed), true)),
+            Phase::Transcribing | Phase::Preparing => {
+                row(&m.overlay, "", &button("Cancel", "cancel", ""))
+            }
+            Phase::Failed => row(
+                "Practice did not finish",
+                &m.status,
+                &(if m.retry_audio.is_some() {
+                    button("Retry", "retry", "primary")
+                } else {
+                    String::new()
+                } + &button("Start over", "practice", "quiet")
+                    + &if m.overlay == "Sign in to ChatGPT" {
+                        button("Go to Connect", "step:0", "")
+                    } else if m.overlay == "Microphone access is off" {
+                        button("Microphone settings", "mic-settings", "")
+                    } else {
+                        String::new()
+                    }),
+            ),
+            _ => row(
+                if m.preview.is_some() {
+                    "Try another sentence"
+                } else {
+                    "Ready when you are"
+                },
+                "Your clipboard does not change.",
+                &button(
+                    if m.preview.is_some() {
+                        "Try again"
+                    } else {
+                        "Start"
+                    },
+                    "practice",
+                    "primary",
+                ),
+            ),
+        }
+    };
+    group("", &r)
+        + &m.preview.as_ref().map_or_else(String::new, |t| {
+            format!("<div class='group preview'>{}</div>", esc(t))
+        })
+}
+pub fn setup(m: &Model, step: usize) -> String {
+    let ticks = (0..5)
+        .map(|i| format!("<i class='{}'></i>", if i == step { "active" } else { "" }))
+        .collect::<String>();
+    let (title, sub, content) = match step {
+        1 => (
+            "Allow access",
+            "The microphone is required. Accessibility is optional.".into(),
+            format!(
+                "<div>{}{}</div>",
+                group("", &permissions(m, true)),
+                disclosure("Why these permissions?", PERMISSIONS)
+            ),
+        ),
+        2 => (
+            "Choose a shortcut",
+            "Press it once to start dictation. Press it again to stop.".into(),
+            shortcuts(m),
+        ),
+        3 => (
+            "Try it",
+            "Say one sentence. The text stays in this window.".into(),
+            practice(m),
+        ),
+        4 => {
+            let key_label = m.key.label();
+            let mut rows = String::new();
+            for (name, value, ok, action) in [
+                (
+                    "ChatGPT",
+                    match m.connection {
+                        Connection::Connected => "Connected",
+                        Connection::Expired => "Sign-in expired",
+                        Connection::Unreadable => "Sign-in unreadable",
+                        Connection::Login => "Waiting for browser",
+                        Connection::Renew => "Renewing",
+                        Connection::Missing if !m.cli => "Codex CLI not installed",
+                        Connection::Missing => "Not signed in",
+                    },
+                    m.connection.usable(),
+                    "step:0",
+                ),
+                (
+                    "Microphone",
+                    match m.mic {
+                        "authorized" => "Allowed",
+                        "notDetermined" => "Not requested",
+                        "restricted" => "Restricted",
+                        _ => "Off",
+                    },
+                    m.mic == "authorized",
+                    "step:1",
+                ),
+                (
+                    "Shortcut",
+                    if m.hold_enabled() {
+                        os_text("Hold Option", "Hold Alt")
+                    } else {
+                        &key_label
+                    },
+                    m.shortcut_ready(),
+                    "step:2",
+                ),
+                (
+                    if m.ax && pref("automaticPaste", true) {
+                        "Automatic paste"
+                    } else {
+                        "Manual paste"
+                    },
+                    if m.ax && pref("automaticPaste", true) {
+                        "On"
+                    } else {
+                        os_text(
+                            "Optional. Text is copied for ⌘V.",
+                            "Optional. Text is copied for Ctrl+V.",
+                        )
+                    },
+                    m.ax && pref("automaticPaste", true),
+                    "step:1",
+                ),
+            ] {
+                rows += &status_row(
+                    &tone(
+                        if ok {
+                            "checkmark.circle.fill"
+                        } else {
+                            "circle.dashed"
+                        },
+                        if ok { "good" } else { "warn" },
+                    ),
+                    name,
+                    value,
+                    &if ok {
+                        String::new()
+                    } else {
+                        button(
+                            if name == "Manual paste" {
+                                "Set up"
+                            } else {
+                                "Fix"
+                            },
+                            action,
+                            "",
+                        )
+                    },
+                );
+            }
+            (
+                if m.ready() {
+                    "Ready to dictate"
+                } else {
+                    "Almost ready"
+                },
+                if m.ready() {
+                    instructions(m)
+                } else {
+                    "Fix the items marked missing, or finish later in Settings.".into()
+                },
+                group("", &rows),
+            )
+        }
+        _ => (
+            "Dictate into any app",
+            "Press your shortcut, speak, and press it again.".into(),
+            format!(
+                "<div class='samples'>{}{}{}</div><div>{}<p class='footnote'>Audio is sent to ChatGPT for transcription.</p>{}</div>",
+                caps(m),
+                symbol("arrow.right"),
+                recording("0:04", false),
+                group("", &connection(m)),
+                disclosure(
+                    "Storage and account",
+                    os_text(
+                        "Recordings are temporary files. Transcripts are saved on this Mac, and you can remove them in History. Sign-in is shared with Codex CLI, and this app makes no copy of your credentials.",
+                        "Recordings are temporary files. Transcripts are saved on this computer, and you can remove them in History. Sign-in is shared with Codex CLI."
+                    )
+                )
+            ),
+        ),
+    };
+    let pending = match step {
+        0 => !m.connection.usable(),
+        1 => m.mic != "authorized",
+        3 => m.preview.is_none(),
+        _ => false,
+    };
+    let next = if step == 4 {
+        if m.ready() { "Done" } else { "Finish later" }
+    } else if pending {
+        "Skip for now"
+    } else {
+        "Continue  →"
+    };
+    format!(
+        "<div class='setup'><header><span class='ticks'>{ticks}</span>{} of 5  {}</header><main><div class='page {}'>{}{content}</div></main><footer>{}{}</footer></div>",
+        step + 1,
+        STEPS[step],
+        if step == 0 { "welcome" } else { "" },
+        header(title, &sub),
+        if step > 0 {
+            button("Back", "back", "quiet")
+        } else {
+            "<span></span>".into()
+        },
+        button(next, "next", if pending { "" } else { "primary" })
+    )
+}

@@ -1,0 +1,4 @@
+.portable-icon { width: 18px; height: 18px; flex: none; vertical-align: middle; }
+nav .portable-icon { width: 16px; height: 16px; }
+.round .portable-icon { width: 12px; height: 12px; }
+body:has(.floating) { background: transparent; }

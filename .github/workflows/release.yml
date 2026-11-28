@@ -1,0 +1,121 @@
+name: Release Bolo
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    branches: [beta]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable tag to publish or retry (defaults to VERSION)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-24.04
+    outputs:
+      sha: ${{ steps.select.outputs.sha }}
+      tag: ${{ steps.select.outputs.tag }}
+      channel: ${{ steps.select.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        name: Resolve and verify release source
+        env:
+          REQUESTED_TAG: ${{ inputs.version }}
+        run: bash .github/scripts/release-source.sh
+
+  desktop:
+    needs: source
+    uses: ./.github/workflows/desktop-packages.yml
+    with:
+      revision: ${{ needs.source.outputs.sha }}
+
+  mac:
+    needs: source
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: automation
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test and prepare the packaging tools
+        working-directory: source
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          cargo test --locked
+          python3 -m venv "$RUNNER_TEMP/dmg-tools"
+          "$RUNNER_TEMP/dmg-tools/bin/pip" install 'dmgbuild[badge-icons]==1.6.7'
+      - name: Import the stable signing identity
+        if: needs.source.outputs.channel == 'stable'
+        env:
+          CERTIFICATE: ${{ secrets.BOLO_SIGNING_P12_BASE64 }}
+          PASSWORD: ${{ secrets.BOLO_SIGNING_P12_PASSWORD }}
+        run: bash automation/.github/scripts/import-identity.sh
+      - name: Configure Apple notarization
+        if: needs.source.outputs.channel == 'stable'
+        env:
+          KEY_BASE64: ${{ secrets.BOLO_NOTARY_KEY_P8_BASE64 }}
+          KEY_ID: ${{ secrets.BOLO_NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.BOLO_NOTARY_ISSUER_ID }}
+        run: |
+          if [[ -n "$KEY_BASE64$KEY_ID$ISSUER" ]]; then
+            : "${KEY_BASE64:?Missing notary key}" "${KEY_ID:?Missing notary key ID}" "${ISSUER:?Missing notary issuer}"
+            key="$RUNNER_TEMP/notary-key.p8"
+            trap 'rm -f "$key"' EXIT
+            umask 077
+            printf '%s' "$KEY_BASE64" | base64 -D > "$key"
+            xcrun notarytool store-credentials bolo-release --key "$key" --key-id "$KEY_ID" --issuer "$ISSUER" --keychain "$BOLO_SIGNING_KEYCHAIN"
+            echo 'BOLO_NOTARIZE=1' >> "$GITHUB_ENV"
+          fi
+      - name: Build and verify the universal installer and ZIP
+        working-directory: source
+        env:
+          CHANNEL: ${{ needs.source.outputs.channel }}
+        run: bash ../automation/.github/scripts/package-mac-release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bolo-macos
+          path: source/dist/release/
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: [source, mac, desktop]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ needs.source.outputs.tag }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Bolo-*
+          path: packages
+          merge-multiple: true
+      - name: Verify files and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.source.outputs.channel }}
+          TAG: ${{ needs.source.outputs.tag }}
+          RELEASE_SHA: ${{ needs.source.outputs.sha }}
+        run: bash .github/scripts/publish-release.sh

@@ -1,0 +1,29 @@
+name: Check
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test, lint and package
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup component add clippy rustfmt
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          ./scripts/build.sh
+      - name: Check release scripts
+        run: |
+          bash -n scripts/build.sh
+          python3 -m py_compile scripts/package-dmg.py
+  desktop:
+    uses: ./.github/workflows/desktop-packages.yml
+    with:
+      revision: ${{ github.sha }}

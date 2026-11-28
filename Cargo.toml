@@ -1,0 +1,62 @@
+[package]
+name = "bolo"
+version = "0.1.4"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+base64 = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(not(windows))'.dependencies]
+curl = { version = "0.4", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = [
+    "block2", "libc", "objc2-core-foundation", "objc2-quartz-core", "NSAccessibility", "NSAccessibilityConstants", "NSAlert", "NSAppearance", "NSApplication", "NSBitmapImageRep",
+    "NSButton", "NSControl", "NSEvent", "NSFont", "NSGraphics", "NSImageRep", "NSMenu", "NSMenuItem",
+    "NSPanel", "NSPasteboard", "NSPasteboardItem", "NSRunningApplication", "NSScreen", "NSSound",
+    "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "NSWorkspace",
+] }
+objc2-av-foundation = { version = "0.3", default-features = false, features = ["AVCaptureDevice", "AVMediaFormat", "block2"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioRecorder", "AVAudioSettings"] }
+objc2-foundation = "0.3"
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["CALayer","objc2-core-foundation"] }
+objc2-service-management = { version = "0.3", default-features = false, features = ["SMAppService","objc2","objc2-foundation"] }
+objc2-web-kit = { version = "0.3", default-features = false, features = ["WKWebsiteDataStore", "WKFrameInfo", "WKNavigation","objc2-core-foundation","WKWebView", "WKWebViewConfiguration", "WKPreferences", "WKScriptMessage", "WKScriptMessageHandler", "WKUserContentController", "objc2-app-kit", "block2"] }
+
+[target.'cfg(any(target_os = "windows", target_os = "linux"))'.dependencies]
+wry = { version = "0.57.3", default-features = false, features = ["os-webview"] }
+tao = { version = "0.37", default-features = false, features = ["rwh_06", "x11"] }
+tray-icon = { version = "0.25", default-features = false, features = ["libappindicator"] }
+global-hotkey = "0.7"
+cpal = "0.15.3"
+hound = "3.5"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+url = "2"
+
+[target.'cfg(windows)'.dependencies]
+curl = { version = "0.4", default-features = false, features = ["ssl"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Media_Audio", "Win32_System_Threading", "Win32_System_Diagnostics_Debug"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+x11rb = { version = "0.13", features = ["xtest"] }
+dbus = "0.9"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[[bin]]
+name = "Bolo"
+path = "src/main.rs"
