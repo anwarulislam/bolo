@@ -48,7 +48,8 @@ public final class TranscriptionClient {
         guard response.statusCode == 200 else { throw DictationError.service(response.statusCode) }
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let text = object["text"] as? String else { throw DictationError.invalidResponse }
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw DictationError.emptyTranscript }
-        return text
+        let cleaned = TranscriptText.removingFillers(from: text)
+        guard !cleaned.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw DictationError.emptyTranscript }
+        return cleaned
     }
 }

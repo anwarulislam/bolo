@@ -13,7 +13,7 @@ final class TranscriptionClientTests: XCTestCase {
     private let multipart = MultipartAudio(audio: Data([0, 1, 2]), filename: "test.wav", contentType: "audio/wav")
 
     func testTranscriptionUsesSharedAccountAndReturnsText() async throws {
-        let client = client(status: 200, body: #"{"text":"A spoken command.","asset_pointer":"ignored"}"#)
+        let client = client(status: 200, body: #"{"text":"Um, a spoken, uh, command.","asset_pointer":"ignored"}"#)
         let result = try await client.request(multipart, credentials: credentials)
         XCTAssertEqual(result, "A spoken command.")
         let request = try XCTUnwrap(StubURLProtocol.lastRequest)
@@ -41,6 +41,18 @@ final class TranscriptionClientTests: XCTestCase {
             XCTFail("Expected no speech error")
         } catch {
             XCTAssertEqual(error.localizedDescription, DictationError.emptyTranscript.localizedDescription)
+        }
+    }
+
+    func testOnlyFillersUsesNoSpeechResult() async {
+        let client = client(status: 200, body: #"{"text":"Uh, um… Ooh!"}"#)
+        do {
+            _ = try await client.request(multipart, credentials: credentials)
+            XCTFail("Expected no speech error")
+        } catch DictationError.emptyTranscript {
+            // The app already handles this case without pasting or saving text.
+        } catch {
+            XCTFail("Unexpected error: \(error)")
         }
     }
 
