@@ -1,7 +1,7 @@
 # Security
 
 Do not include account tokens, audio, transcripts, or `~/.codex/auth.json` in an issue.
-Use [GitHub private vulnerability reporting](https://github.com/entropyconquers/gpt-voice/security/advisories/new) for a security report.
+Use [GitHub private vulnerability reporting](https://github.com/anwarulislam/bolo/security/advisories/new) for a security report.
 
 Bolo reads the ChatGPT session that Codex CLI stores on your Mac.
 It sends audio only to `https://chatgpt.com/backend-api/transcribe`.
