@@ -7,7 +7,6 @@ use serde_json::{Value, json};
 use std::{
     env, fs,
     io::{BufRead, BufReader, Write},
-    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
@@ -17,6 +16,9 @@ use std::{
     },
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 
 pub type Cancel = Arc<AtomicBool>;
 pub const SIGN_IN: &str = "Sign in with ChatGPT in Codex CLI. Run: codex login";
@@ -82,8 +84,9 @@ impl Credentials {
     }
 }
 pub fn home() -> PathBuf {
-    std::env::home_dir().expect("macOS user home")
+    std::env::home_dir().expect("user home directory")
 }
+#[cfg(target_os = "macos")]
 pub fn executable() -> Option<PathBuf> {
     let path = env::var_os("PATH").unwrap_or_default();
     [
@@ -98,6 +101,56 @@ pub fn executable() -> Option<PathBuf> {
             .map(|p| p.join("codex")),
     )
     .find(|p| fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0))
+}
+#[cfg(not(target_os = "macos"))]
+pub fn executable() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "codex.exe" } else { "codex" };
+    let path = env::var_os("PATH").unwrap_or_default();
+    env::split_paths(&path)
+        .filter(|p| p.is_absolute())
+        .flat_map(|p| {
+            #[cfg(windows)]
+            {
+                let arch = if cfg!(target_arch = "aarch64") {
+                    "aarch64"
+                } else {
+                    "x86_64"
+                };
+                let vendor = format!("vendor/{arch}-pc-windows-msvc/codex/codex.exe");
+                let npm = p.join("node_modules/@openai");
+                let package = if cfg!(target_arch = "aarch64") {
+                    "codex-win32-arm64"
+                } else {
+                    "codex-win32-x64"
+                };
+                vec![
+                    p.join(name),
+                    npm.join("codex").join(&vendor),
+                    npm.join("codex/node_modules/@openai")
+                        .join(package)
+                        .join(&vendor),
+                    npm.join(package).join(vendor),
+                ]
+            }
+            #[cfg(unix)]
+            {
+                Some(p.join(name))
+            }
+        })
+        .chain([
+            home().join(".local/bin").join(name),
+            home().join(".cargo/bin").join(name),
+        ])
+        .find(|p| {
+            #[cfg(unix)]
+            {
+                fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+            }
+            #[cfg(windows)]
+            {
+                p.is_file()
+            }
+        })
 }
 struct Server(Child);
 impl Drop for Server {
@@ -122,8 +175,14 @@ fn exchange(
     cancel: &Cancel,
 ) -> Result<Option<Credentials>, String> {
     let error = if login { LOGIN } else { RENEW };
+    let mut command = Command::new(executable);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
     let mut server = Server(
-        Command::new(executable)
+        command
             .args(["app-server", "--stdio"])
             .current_dir(home())
             .stdin(Stdio::piped())
@@ -172,10 +231,13 @@ fn exchange(
                 if !allowed_login_url(url) {
                     break;
                 }
+                #[cfg(target_os = "macos")]
                 let ok = Command::new("/usr/bin/open")
                     .arg(url)
                     .status()
                     .is_ok_and(|s| s.success());
+                #[cfg(not(target_os = "macos"))]
+                let ok = crate::platform::open(url);
                 if !ok {
                     break;
                 }
@@ -209,6 +271,7 @@ fn exchange(
     }
     Err(error.into())
 }
+#[cfg(target_os = "macos")]
 fn allowed_login_url(url: &str) -> bool {
     use objc2_foundation::{NSString, NSURL};
     let Some(parsed) = NSURL::URLWithString(&NSString::from_str(url)) else {
@@ -223,6 +286,32 @@ fn allowed_login_url(url: &str) -> bool {
         })
         && parsed.user().is_none()
 }
+#[cfg(not(target_os = "macos"))]
+fn allowed_login_url(url: &str) -> bool {
+    url::Url::parse(url).is_ok_and(|u| {
+        u.scheme() == "https"
+            && u.username().is_empty()
+            && u.password().is_none()
+            && matches!(
+                u.host_str(),
+                Some("auth.openai.com" | "auth.chatgpt.com" | "chatgpt.com")
+            )
+    })
+}
+#[cfg(windows)]
+pub fn support_dir() -> PathBuf {
+    env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| home().join("AppData/Local"))
+}
+#[cfg(target_os = "linux")]
+pub fn support_dir() -> PathBuf {
+    env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| home().join(".local/share"))
+}
+#[cfg(target_os = "macos")]
 pub fn support_dir() -> PathBuf {
     home().join(Path::new("Library/Application Support"))
 }
@@ -241,6 +330,7 @@ mod tests {
                 .needs_refresh()
         );
     }
+    #[cfg(unix)]
     #[test]
     fn renewal_reads_the_account_returned_by_the_cli() {
         let directory = tempfile::tempdir().unwrap();

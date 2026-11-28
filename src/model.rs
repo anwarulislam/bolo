@@ -1,13 +1,17 @@
+#[cfg(target_os = "macos")]
+use bolo::platform::s;
 use bolo::{
     auth::{self, Cancel, Credentials},
     gestures::{HoldAction, ModifierTaps, OptionHold},
     history::{History, HistoryEntry},
     paste::{self, Session},
-    platform::{self, AudioFile, Recording, pref, s},
+    platform::{self, AudioFile, Recording, pref},
     service::{self, Failure},
     shortcut::{self, Pair, Registration, Shortcut},
 };
+#[cfg(target_os = "macos")]
 use objc2_app_kit::{NSEvent, NSSound};
+#[cfg(target_os = "macos")]
 use objc2_service_management::SMAppService;
 use std::{
     path::PathBuf,
@@ -175,7 +179,14 @@ impl Model {
         self.mic = platform::mic();
         self.ax = platform::accessibility();
         self.cli = auth::executable().is_some();
-        self.login = unsafe { SMAppService::mainAppService().status().0 };
+        #[cfg(target_os = "macos")]
+        {
+            self.login = unsafe { SMAppService::mainAppService().status().0 };
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.login = platform::login_enabled() as isize;
+        }
         if !matches!(self.connection, Connection::Login | Connection::Renew) {
             self.connection = match Credentials::load() {
                 Ok(c) if c.needs_refresh() => Connection::Expired,
@@ -189,8 +200,22 @@ impl Model {
     pub fn ready(&self) -> bool {
         self.connection.usable() && self.mic == "authorized" && self.shortcut_ready()
     }
+    pub fn hold_enabled(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        {
+            pref("pushToTalkEnabled", true)
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            self.push_to_talk && bolo::native::can_observe_keys()
+        }
+    }
     pub fn shortcut_ready(&self) -> bool {
-        pref("pushToTalkEnabled", true) || (self.reg.current.is_some() && self.key_error.is_empty())
+        #[cfg(target_os = "linux")]
+        let registered = self.reg.is_ready();
+        #[cfg(not(target_os = "linux"))]
+        let registered = self.reg.current.is_some();
+        self.hold_enabled() || (registered && self.key_error.is_empty())
     }
     pub fn lease(&self) -> bool {
         self.restore.is_some()
@@ -214,6 +239,11 @@ impl Model {
         }
     }
     fn cue(&self, name: &str) {
+        #[cfg(not(target_os = "macos"))]
+        if pref("soundCues", false) {
+            platform::cue(name);
+        }
+        #[cfg(target_os = "macos")]
         if pref("soundCues", false)
             && let Some(sound) = NSSound::soundNamed(&s(name))
         {
@@ -444,9 +474,26 @@ impl Model {
         if !self.lease()
             && let Some(text) = &self.last
         {
+            #[cfg(target_os = "macos")]
             paste::copy(text);
+            #[cfg(not(target_os = "macos"))]
+            if !paste::copy(text) {
+                self.finish(
+                    "Could not copy. Try Copy Last Transcript again.",
+                    "Clipboard unavailable",
+                    false,
+                );
+                return;
+            }
             if !self.phase.busy() {
-                self.finish("Copied. Press ⌘V to paste.", "Press ⌘V to paste", false)
+                #[cfg(target_os = "macos")]
+                self.finish("Copied. Press ⌘V to paste.", "Press ⌘V to paste", false);
+                #[cfg(not(target_os = "macos"))]
+                self.finish(
+                    "Copied. Press Ctrl+V to paste.",
+                    "Press Ctrl+V to paste",
+                    false,
+                );
             }
         }
     }
@@ -539,7 +586,10 @@ impl Model {
         } else {
             self.key.pair()
         };
+        #[cfg(target_os = "macos")]
         let interval = Duration::from_secs_f64(NSEvent::doubleClickInterval());
+        #[cfg(not(target_os = "macos"))]
+        let interval = bolo::native::double_click_interval();
         if let Some([a, b]) = self.taps.update(down, now, count, interval, expected) {
             if self.recording_key {
                 self.save_key(Shortcut::Taps {
@@ -610,6 +660,11 @@ impl Model {
         }
         if self.reg.take_press() {
             self.press()
+        }
+        #[cfg(target_os = "linux")]
+        if let Some(error) = self.reg.take_error() {
+            self.key_error = error;
+            self.dirty = true;
         }
         if self.push_to_talk && !self.recording_key && self.test.is_empty() {
             match self.hold.update(

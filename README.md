@@ -14,7 +14,7 @@
 
 # Bolo
 
-ChatGPT transcription in a small Mac menu bar app. Press a shortcut, speak, and put the transcript into your text field.
+ChatGPT transcription from the macOS menu bar or the Windows and Linux system tray. Press a shortcut, speak, and put the transcript into your text field.
 Use it with T3 Code, Codex CLI, your editor, or another app. It never submits the text for you.
 
 I built this after moving from the Codex app to T3 Code and missing ChatGPT's dictation workflow.
@@ -30,31 +30,35 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 
 ## Install
 
-**Requirements:** macOS 13 or later, internet access, [Codex CLI](https://developers.openai.com/codex/cli/), and a ChatGPT account with access to the transcription service.
+All platforms need internet access and a file-backed ChatGPT sign-in through Codex CLI. macOS requires version 13 or later. Windows uses the system WebView2 runtime. Linux uses GTK 3 and WebKitGTK 4.1. [Build and installation instructions for each platform](docs/BUILDING.md).
 
 1. [Build and install Bolo from this checkout](#build-from-source).
-2. Open Bolo from Applications.
+2. Open Bolo from Applications on macOS, or launch the extracted Bolo executable on Windows or Linux.
 3. Reuse your existing session, or select **Sign in with ChatGPT**.
-4. Grant microphone access. Grant Accessibility access for automatic paste, or choose manual paste.
+4. Allow microphone access. On macOS, grant Accessibility access for automatic paste. On Wayland, use Ctrl+V to paste.
 5. Choose a shortcut and try the practice recording.
 
 ## A small tool that stays out of the way
 
-- Push to talk. Hold either **Option (⌥)** key on its own, speak when the listening bar appears, and release to transcribe. You can turn this off in **Settings → Shortcut**.
-- A configurable global shortcut. Record a key combination or two quick taps of Command, Control, Option, or Shift. Bolo remembers the side and order, such as **Double Right Command** or **Left Option → Right Option**. The default is **Control–Option–Space**.
+- Push to talk. Hold either **Option (⌥)** key on macOS or **Alt** key on Windows and X11 on its own, speak when the listening bar appears, and release to transcribe. You can turn this off in **Settings → Shortcut**.
+- A configurable global shortcut. Record a key combination or two quick taps of Command, Control, Option, or Shift. Bolo remembers the side and order, such as **Double Right Command** or **Left Option → Right Option**. The default is **Control–Option–Space** on macOS or **Ctrl+Alt+Space** on Windows and Linux. On Wayland, approve a chord through the desktop shortcut dialog.
 - A compact recording pill with input level, elapsed time, cancel and stop.
-- Automatic paste, or **Command–V** for manual paste.
+- Automatic paste on macOS, Windows and X11. For manual paste use **Command–V** on macOS or **Ctrl+V** on Windows and Linux.
 - Onboarding with permission recovery and an in-app practice step.
 - System, Light and Dark themes, seven accent colors and top or bottom pill placement.
 - Optional sound cues and launch at login. Launch at login starts off.
 - Short result notices that fade away. Local transcript history with copy and delete controls.
 
-History saves successful transcriptions on this Mac with their date, time, and known destination app. Copy any entry, delete one, or clear all.
+History saves successful transcriptions on this computer with their date, time, and known destination app. Copy any entry, delete one, or clear all.
 Audio goes to ChatGPT for transcription. This is not an offline tool. [Read the privacy notes](docs/PRIVACY.md).
 
 ## Build from source
 
-Install stable Rust, Xcode Command Line Tools and Python 3, then run these commands from the project directory.
+For development, install stable Rust and the [native prerequisites](docs/BUILDING.md), then run `cargo run --locked -- --show-settings` from the project directory.
+
+To package Windows or Linux, run `python scripts/package-desktop.py` on Windows or `python3 scripts/package-desktop.py` on Linux. The archive appears in `dist`. The packager checks that the unpacked application and its bundled files fit within 3,000,000 bytes. The system webview and other OS libraries are separate.
+
+On macOS, install Xcode Command Line Tools and Python 3, then run:
 
 ```sh
 cargo test --locked

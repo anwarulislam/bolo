@@ -1,11 +1,17 @@
 use crate::model::{Connection, Model, Phase};
+#[cfg(target_os = "macos")]
 use base64::{Engine, engine::general_purpose::STANDARD};
+#[cfg(target_os = "macos")]
+use bolo::platform::s;
 use bolo::{
     history::Delivery,
-    platform::{choice, pref, s, version},
+    platform::{choice, pref, version},
 };
+#[cfg(target_os = "macos")]
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
+#[cfg(target_os = "macos")]
 use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSDateFormatterStyle, NSDictionary};
+#[cfg(target_os = "macos")]
 use std::{cell::RefCell, collections::HashMap};
 pub const PAGES: [(&str, &str); 6] = [
     ("Home", "house"),
@@ -32,6 +38,19 @@ fn esc(t: &str) -> String {
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
 }
+#[cfg(not(target_os = "macos"))]
+#[path = "portable/view_helpers.rs"]
+mod portable;
+#[cfg(not(target_os = "macos"))]
+use portable::symbol;
+fn os_text(mac: &'static str, desktop: &'static str) -> &'static str {
+    if cfg!(target_os = "macos") {
+        mac
+    } else {
+        desktop
+    }
+}
+#[cfg(target_os = "macos")]
 fn symbol(name: &'static str) -> String {
     thread_local! {
         static ICONS: RefCell<HashMap<&'static str, Option<String>>> = RefCell::default();
@@ -128,13 +147,14 @@ fn header(t: &str, n: &str) -> String {
     format!("<div><h1>{}</h1>{note}</div>", esc(t))
 }
 fn instructions(m: &Model) -> String {
-    if pref("pushToTalkEnabled", true) {
-        "Hold Option to speak. Release to transcribe.".into()
-    } else {
-        format!(
-            "Press {} to start. Press it again to stop.",
-            m.key.caps().join("")
+    if m.hold_enabled() {
+        os_text(
+            "Hold Option to speak. Release to transcribe.",
+            "Hold Alt to speak. Release to transcribe.",
         )
+        .into()
+    } else {
+        format!("Press {} to start. Press it again to stop.", m.key.label())
     }
 }
 fn connection(m: &Model) -> String {
@@ -193,7 +213,46 @@ fn connection(m: &Model) -> String {
     }
     r
 }
+#[cfg(not(target_os = "macos"))]
+const PERMISSIONS: &str = "Bolo uses the default microphone during dictation. Automatic paste sends Ctrl+V to the original focused window when your desktop permits it.";
+#[cfg(target_os = "macos")]
 const PERMISSIONS: &str = "The microphone records only between your two shortcut presses. Accessibility lets the app press ⌘V in the app you were using. It never presses Return. macOS asks you to confirm each permission. This app cannot turn them on for you.";
+#[cfg(not(target_os = "macos"))]
+fn permissions(m: &Model, _setup: bool) -> String {
+    let mic = m.mic == "authorized";
+    let mut rows = status_row(
+        &tone(
+            if mic {
+                "checkmark.circle.fill"
+            } else {
+                "exclamationmark.circle.fill"
+            },
+            if mic { "good" } else { "warn" },
+        ),
+        "Microphone",
+        if mic {
+            "Default input device available"
+        } else {
+            "Choose a recording device in sound settings."
+        },
+        &button("Open Settings", "mic-settings", "quiet"),
+    );
+    let automatic = pref("automaticPaste", true);
+    rows += &status_row(
+        &symbol("doc.on.clipboard"),
+        "Automatic paste",
+        if !m.ax {
+            "This desktop uses manual paste. Press Ctrl+V after dictation."
+        } else if automatic {
+            "On"
+        } else {
+            "Off"
+        },
+        &button("Preferences", "preferences", "quiet"),
+    );
+    rows
+}
+#[cfg(target_os = "macos")]
 fn permissions(m: &Model, setup: bool) -> String {
     let (title, detail, action) = match m.mic {
         "authorized" => (
@@ -289,13 +348,20 @@ fn permissions(m: &Model, setup: bool) -> String {
 fn shortcuts(m: &Model) -> String {
     let mut rows = row(
         "Push to talk",
-        "Hold either Option key to speak. Release to transcribe.",
-        &toggle(
-            "Push to talk",
-            "pushToTalkEnabled",
-            pref("pushToTalkEnabled", true),
+        os_text(
+            "Hold either Option key to speak. Release to transcribe.",
+            "Hold either Alt key to speak. Release to transcribe.",
         ),
+        &toggle("Push to talk", "pushToTalkEnabled", m.hold_enabled()),
     );
+    #[cfg(target_os = "linux")]
+    if bolo::native::wayland() {
+        rows = row(
+            "Push to talk",
+            "This desktop reserves single modifier keys. Use the toggle shortcut to start and stop recording.",
+            "",
+        );
+    }
     rows += &row("Toggle shortcut", "", &caps(m));
     rows += &row(
         "Change",
@@ -317,12 +383,12 @@ fn shortcuts(m: &Model) -> String {
     rows += &row(
         "Presets",
         "",
-        &(button("Command–Space", "command-space", "")
+        &(button(os_text("Command–Space", "Super–Space"), "command-space", "")
             + &button("Default", "default-shortcut", "")),
     );
     rows += &match m.test {
         "Listening" => row(
-            &format!("Press {}", m.key.caps().join("")),
+            &format!("Press {}", m.key.label()),
             "Microphone off",
             &button("Cancel", "end-test", ""),
         ),
@@ -355,10 +421,20 @@ fn shortcuts(m: &Model) -> String {
             ),
         );
     }
-    panel += &disclosure(
-        "Shortcut not responding?",
-        "Another app may use the same keys. Check ChatGPT and System Settings > Keyboard > Keyboard Shortcuts, or choose another shortcut. The recorder cannot capture keys macOS keeps, such as Command–Space. Use the preset for those.",
-    );
+    #[cfg(not(target_os = "macos"))]
+    {
+        panel += &disclosure(
+            "Shortcut not responding?",
+            "Choose a different key combination if another app uses it. On Wayland, approve the shortcut in the desktop dialog or assign Bolo --toggle in keyboard settings.",
+        );
+    }
+    #[cfg(target_os = "macos")]
+    {
+        panel += &disclosure(
+            "Shortcut not responding?",
+            "Another app may use the same keys. Check ChatGPT and System Settings > Keyboard > Keyboard Shortcuts, or choose another shortcut. The recorder cannot capture keys macOS keeps, such as Command–Space. Use the preset for those.",
+        );
+    }
     panel
 }
 fn segmented(key: &str, default: &str, opts: &[(&str, &str)]) -> String {
@@ -419,7 +495,10 @@ fn preferences(m: &Model) -> String {
             if m.ax {
                 ""
             } else {
-                "Needs Accessibility. Until then, text is copied."
+                os_text(
+                    "Needs Accessibility. Until then, text is copied.",
+                    "Your desktop uses manual paste. Press Ctrl+V after dictation.",
+                )
             },
         ),
         ("Sound cues", "soundCues", pref("soundCues", false), ""),
@@ -446,12 +525,18 @@ fn privacy(m: &Model) -> String {
         ("Audio", "Sent to ChatGPT for transcription.", ""),
         (
             "Recordings",
-            "Temporary files on this Mac.",
+            os_text(
+                "Temporary files on this Mac.",
+                "Temporary files on this computer.",
+            ),
             "Deleted after a successful transcription or Cancel. A failed recording is kept for Retry until you quit.",
         ),
         (
             "Transcripts",
-            "Saved on this Mac. Delete any or all in History.",
+            os_text(
+                "Saved on this Mac. Delete any or all in History.",
+                "Saved on this computer. Delete any or all in History.",
+            ),
             "",
         ),
         (
@@ -496,8 +581,9 @@ fn history(m: &Model) -> String {
                 &row(
                     "No transcripts yet",
                     &format!(
-                        "Dictate with {}. Each transcript is saved here, on this Mac.",
-                        m.key.caps().join("")
+                        "Dictate with {}. Each transcript is saved here, on this {}.",
+                        m.key.label(),
+                        os_text("Mac", "computer")
                     ),
                     "",
                 ),
@@ -505,37 +591,47 @@ fn history(m: &Model) -> String {
     }
     let mut last = String::new();
     let mut entries = String::new();
+    #[cfg(target_os = "macos")]
     let cal = NSCalendar::currentCalendar();
+    #[cfg(target_os = "macos")]
     let formatter = NSDateFormatter::new();
     for entry in h.entries() {
-        let date = NSDate::dateWithTimeIntervalSinceReferenceDate(entry.created_at);
-        let day = if cal.isDateInToday(&date) {
-            "Today".into()
-        } else if cal.isDateInYesterday(&date) {
-            "Yesterday".into()
-        } else {
-            formatter.setLocalizedDateFormatFromTemplate(&s(
-                if cal.component_fromDate(objc2_foundation::NSCalendarUnit::Year, &date)
-                    == cal
-                        .component_fromDate(objc2_foundation::NSCalendarUnit::Year, &NSDate::date())
-                {
-                    "EEEEMMMMd"
-                } else {
-                    "yMMMMd"
-                },
-            ));
-            esc(&formatter.stringFromDate(&date).to_string())
+        #[cfg(not(target_os = "macos"))]
+        let (day, time) = portable::date_labels(entry.created_at);
+        #[cfg(target_os = "macos")]
+        let (day, time) = {
+            let date = NSDate::dateWithTimeIntervalSinceReferenceDate(entry.created_at);
+            let day = if cal.isDateInToday(&date) {
+                "Today".into()
+            } else if cal.isDateInYesterday(&date) {
+                "Yesterday".into()
+            } else {
+                formatter.setLocalizedDateFormatFromTemplate(&s(
+                    if cal.component_fromDate(objc2_foundation::NSCalendarUnit::Year, &date)
+                        == cal.component_fromDate(
+                            objc2_foundation::NSCalendarUnit::Year,
+                            &NSDate::date(),
+                        )
+                    {
+                        "EEEEMMMMd"
+                    } else {
+                        "yMMMMd"
+                    },
+                ));
+                esc(&formatter.stringFromDate(&date).to_string())
+            };
+            let time = NSDateFormatter::localizedStringFromDate_dateStyle_timeStyle(
+                &date,
+                NSDateFormatterStyle::NoStyle,
+                NSDateFormatterStyle::ShortStyle,
+            );
+            (day, time)
         };
         if day != last && !entries.is_empty() {
             html += &group(&last, &entries);
             entries.clear()
         }
         last = day;
-        let time = NSDateFormatter::localizedStringFromDate_dateStyle_timeStyle(
-            &date,
-            NSDateFormatterStyle::NoStyle,
-            NSDateFormatterStyle::ShortStyle,
-        );
         let app = match &entry.delivery {
             Delivery::Pasted { app_name: Some(n) } if !n.is_empty() => {
                 format!(" · Sent to {}", esc(n))
@@ -609,8 +705,12 @@ pub fn overlay(m: &Model) -> (String, f64, f64) {
     let (body, w, h) = if m.help {
         (
             format!(
-                "<div class='notice'><div class='header'><strong>Copied to clipboard</strong>{}</div><div class='detail'>Press ⌘V to paste. Allow Accessibility in System Settings for automatic paste.</div></div>",
-                icon_button("Dismiss paste help", "dismiss-help", "xmark", "quiet")
+                "<div class='notice'><div class='header'><strong>Copied to clipboard</strong>{}</div><div class='detail'>{}</div></div>",
+                icon_button("Dismiss paste help", "dismiss-help", "xmark", "quiet"),
+                os_text(
+                    "Press ⌘V to paste. Allow Accessibility in System Settings for automatic paste.",
+                    "Press Ctrl+V to paste the transcript into your app."
+                )
             ),
             320.,
             92.,
@@ -699,7 +799,8 @@ pub fn settings(m: &Model, page: usize) -> String {
                 disclosure(
                     "How dictation works",
                     &format!(
-                        "Click where you want the text. {ins} With automatic paste, the text goes where you clicked. Otherwise it is copied and you press ⌘V."
+                        "Click where you want the text. {ins} With automatic paste, the text goes where you clicked. Otherwise it is copied and you press {}.",
+                        os_text("⌘V", "Ctrl+V")
                     )
                 )
             )
@@ -808,7 +909,7 @@ pub fn setup(m: &Model, step: usize) -> String {
             practice(m),
         ),
         4 => {
-            let key_label = m.key.caps().join("");
+            let key_label = m.key.label();
             let mut rows = String::new();
             for (name, value, ok, action) in [
                 (
@@ -838,8 +939,8 @@ pub fn setup(m: &Model, step: usize) -> String {
                 ),
                 (
                     "Shortcut",
-                    if pref("pushToTalkEnabled", true) {
-                        "Hold Option"
+                    if m.hold_enabled() {
+                        os_text("Hold Option", "Hold Alt")
                     } else {
                         &key_label
                     },
@@ -855,7 +956,10 @@ pub fn setup(m: &Model, step: usize) -> String {
                     if m.ax && pref("automaticPaste", true) {
                         "On"
                     } else {
-                        "Optional. Text is copied for ⌘V."
+                        os_text(
+                            "Optional. Text is copied for ⌘V.",
+                            "Optional. Text is copied for Ctrl+V.",
+                        )
                     },
                     m.ax && pref("automaticPaste", true),
                     "step:1",
@@ -912,7 +1016,10 @@ pub fn setup(m: &Model, step: usize) -> String {
                 group("", &connection(m)),
                 disclosure(
                     "Storage and account",
-                    "Recordings are temporary files. Transcripts are saved on this Mac, and you can remove them in History. Sign-in is shared with Codex CLI, and this app makes no copy of your credentials."
+                    os_text(
+                        "Recordings are temporary files. Transcripts are saved on this Mac, and you can remove them in History. Sign-in is shared with Codex CLI, and this app makes no copy of your credentials.",
+                        "Recordings are temporary files. Transcripts are saved on this computer, and you can remove them in History. Sign-in is shared with Codex CLI."
+                    )
                 )
             ),
         ),

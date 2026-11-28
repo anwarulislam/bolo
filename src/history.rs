@@ -3,7 +3,6 @@ use serde::{Deserialize, Serialize};
 use std::{
     fs::{self, DirBuilder, File},
     io::{self, BufReader},
-    os::unix::fs::DirBuilderExt,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -124,15 +123,19 @@ impl History {
 }
 
 fn create_directory(directory: &Path) -> io::Result<()> {
-    DirBuilder::new()
-        .recursive(true)
-        .mode(0o700)
-        .create(directory)
+    let mut builder = DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.recursive(true).create(directory)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
 
     #[test]
@@ -158,6 +161,7 @@ mod tests {
             history.entries(),
             History::open(support.path()).unwrap().entries()
         );
+        #[cfg(unix)]
         assert_eq!(
             fs::metadata(&history.path).unwrap().permissions().mode() & 0o777,
             0o600

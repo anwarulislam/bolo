@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Bolo
+Comment=Dictate into the focused text field
+Exec=Bolo
+Icon=bolo
+Terminal=false
+Categories=Utility;Audio;
+Actions=Dictate;Settings;
+
+[Desktop Action Dictate]
+Name=Start or stop dictation
+Exec=Bolo --toggle
+
+[Desktop Action Settings]
+Name=Settings
+Exec=Bolo --show-settings

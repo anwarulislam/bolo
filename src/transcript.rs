@@ -1,7 +1,9 @@
+#[cfg(target_os = "macos")]
 use objc2_foundation::{
     NSMatchingOptions, NSRange, NSRegularExpression, NSRegularExpressionOptions, NSString,
 };
 
+#[cfg(target_os = "macos")]
 pub fn clean(text: &str) -> String {
     let sound =
         r"(?:u+h+m*|u+m+|o{2,}h+|erm+)(?!\h+(?:huh|oh)\b)(?!\.[\p{L}\p{N}])(?=$|[\s,.;:!?…—–])";
@@ -29,6 +31,13 @@ pub fn clean(text: &str) -> String {
         }
     }
     offsets.push(text.len());
+    let ranges = matches.iter().map(|m| {
+        let r = m.range();
+        (offsets[r.location], offsets[r.location + r.length])
+    });
+    repair(text, ranges)
+}
+fn repair(text: &str, ranges: impl Iterator<Item = (usize, usize)>) -> String {
     let newline = |c: char| {
         matches!(
             c,
@@ -38,9 +47,7 @@ pub fn clean(text: &str) -> String {
     let pause = |c: char| c.is_whitespace() && !newline(c) || ",…—–".contains(c);
     let mut out = String::with_capacity(text.len());
     let mut cursor = 0;
-    for m in matches.iter() {
-        let r = m.range();
-        let start = offsets[r.location];
+    for (start, end) in ranges {
         if start < cursor {
             continue;
         }
@@ -50,7 +57,7 @@ pub fn clean(text: &str) -> String {
             .chars()
             .next_back()
             .is_none_or(|c| newline(c) || ".!?".contains(c));
-        let mut rest = &text[offsets[r.location + r.length]..];
+        let mut rest = &text[end..];
         loop {
             if let Some(t) = rest.strip_prefix("...") {
                 rest = t;
@@ -86,6 +93,73 @@ pub fn clean(text: &str) -> String {
     out.push_str(&text[cursor..]);
     out
 }
+#[cfg(not(target_os = "macos"))]
+pub fn clean(text: &str) -> String {
+    fn sound(word: &str) -> bool {
+        let w = word.to_ascii_lowercase();
+        let u = w.trim_start_matches('u');
+        let oh = w.trim_start_matches('o');
+        (u.len() < w.len()
+            && !u.is_empty()
+            && (u.trim_matches('m').is_empty()
+                || u.starts_with('h') && u.trim_start_matches('h').trim_matches('m').is_empty()))
+            || (w.len() - oh.len() >= 2 && !oh.is_empty() && oh.trim_matches('h').is_empty())
+            || w.strip_prefix("er")
+                .is_some_and(|s| !s.is_empty() && s.trim_matches('m').is_empty())
+    }
+    let separator = |c: char| c.is_whitespace() || ",.;:!?…—–".contains(c);
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    let mut cursor = 0;
+    while cursor < text.len() {
+        let tail = &text[cursor..];
+        let len = tail.bytes().take_while(u8::is_ascii_alphabetic).count();
+        if len == 0 {
+            cursor += tail.chars().next().unwrap().len_utf8();
+            continue;
+        }
+        let start = cursor;
+        cursor += len;
+        let before = text[..start].chars().next_back();
+        let after = &text[cursor..];
+        if before.is_some_and(|c| !separator(c) || c == '.')
+            || after.starts_with(|c: char| !separator(c))
+            || !sound(&text[start..cursor])
+            || after
+                .strip_prefix('.')
+                .is_some_and(|s| s.starts_with(char::is_alphanumeric))
+        {
+            continue;
+        }
+        let next = after
+            .trim_start_matches([' ', '\t'])
+            .split(|c: char| !c.is_alphanumeric())
+            .next()
+            .unwrap_or("");
+        if next.eq_ignore_ascii_case("huh") || next.eq_ignore_ascii_case("oh") {
+            continue;
+        }
+        if let Some(last) = spans.last_mut()
+            && text[last.1..start]
+                .chars()
+                .all(|c| separator(c) && !matches!(c, '\n' | '\r'))
+        {
+            last.1 = cursor;
+        } else {
+            spans.push((start, cursor));
+        }
+    }
+    repair(text, spans.into_iter())
+}
+#[cfg(not(target_os = "macos"))]
+pub fn automatic_paste(text: &str) -> String {
+    text.split(|c: char| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .trim()
+        .to_owned()
+}
+#[cfg(target_os = "macos")]
 pub fn automatic_paste(text: &str) -> String {
     use objc2_foundation::NSCharacterSet;
     let control = NSCharacterSet::controlCharacterSet();

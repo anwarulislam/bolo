@@ -1,17 +1,24 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
+#[cfg_attr(not(target_os = "macos"), path = "portable/desktop.rs")]
 mod desktop;
 mod model;
 mod views;
+#[cfg(target_os = "macos")]
 mod windows;
 use bolo::{
     auth::{self, Cancel, Credentials},
     platform, service,
 };
 use desktop::Launch;
+#[cfg(target_os = "macos")]
 use objc2::{MainThreadMarker, rc::autoreleasepool};
 use serde_json::json;
 use std::{path::PathBuf, process::ExitCode};
 fn main() -> ExitCode {
-    autoreleasepool(|_| run())
+    #[cfg(target_os = "macos")]
+    return autoreleasepool(|_| run());
+    #[cfg(not(target_os = "macos"))]
+    run()
 }
 fn run() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
@@ -59,6 +66,8 @@ fn run() -> ExitCode {
             Launch::Audio(path, flag == "--practice-audio")
         }
         "--show-onboarding" => Launch::Setup,
+        #[cfg(not(target_os = "macos"))]
+        "--toggle" => Launch::Toggle,
         "--show-settings" => Launch::Settings,
         "" => Launch::Normal,
         f if f.starts_with("-psn") => Launch::Normal,
@@ -66,10 +75,18 @@ fn run() -> ExitCode {
             eprintln!(
                 "Options: --diagnose, --transcribe FILE, --refresh-auth-check, --show-onboarding, --show-settings, --transcribe-and-paste FILE, --practice-audio FILE"
             );
+            #[cfg(not(target_os = "macos"))]
+            eprintln!("--toggle starts or stops dictation in the running instance.");
             return 2.into();
         }
     };
     platform::fonts();
+    #[cfg(not(target_os = "macos"))]
+    if let Err(error) = desktop::run(launch) {
+        eprintln!("Bolo: {error}");
+        return ExitCode::FAILURE;
+    }
+    #[cfg(target_os = "macos")]
     desktop::run(launch, MainThreadMarker::new().unwrap());
     ExitCode::SUCCESS
 }
