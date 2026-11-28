@@ -23,15 +23,22 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libasound2-dev libcurl4-openssl-dev libxdo-dev libxtst-dev libdbus-1-dev python3-pyatspi at-spi2-core dbus-x11 xvfb xauth xdotool
+          sudo apt-get install -y dpkg-dev libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libasound2-dev libcurl4-openssl-dev libxdo-dev libxtst-dev libdbus-1-dev python3-pyatspi at-spi2-core dbus-x11 xvfb xauth xdotool
       - name: Use stable Rust
         run: |
           rustup update stable --no-self-update
           rustup default stable
       - name: Run tests
         run: cargo test --locked
+      - name: Locate the Windows installer compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $nsis = "${env:ProgramFiles(x86)}\NSIS"
+          if (!(Test-Path "$nsis\makensis.exe")) { choco install nsis -y --no-progress }
+          $nsis >> $env:GITHUB_PATH
       - name: Package and check size
-        run: python scripts/package-desktop.py
+        run: python scripts/package-desktop.py --installer
       - name: Exercise the packaged Linux Settings UI
         if: runner.os == 'Linux'
         env:
@@ -39,14 +46,18 @@ jobs:
           NO_AT_BRIDGE: "0"
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
-          tar -xf dist/Bolo-linux-*.tar.gz -C "$RUNNER_TEMP"
-          dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/check-linux-ui.py "$RUNNER_TEMP/Bolo/Bolo"
-      - name: Run diagnostics from the Windows archive
+          sudo apt-get install -y ./dist/Bolo-linux-*.deb
+          dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/check-linux-ui.py /usr/bin/Bolo
+      - name: Install Bolo and check the Windows UI
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Expand-Archive (Get-ChildItem dist/Bolo-windows-*.zip).FullName -DestinationPath "$env:RUNNER_TEMP/bolo-test"
-          $exe = "$env:RUNNER_TEMP/bolo-test/Bolo/Bolo.exe"
+          & ./scripts/check-windows-prerequisites.ps1
+          $setup = Start-Process .\dist\Bolo-Setup-x86_64.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Setup failed ($($setup.ExitCode))" }
+          $exe = "$env:LOCALAPPDATA/Programs/Bolo/Bolo.exe"
+          $bytes = (Get-ChildItem (Split-Path $exe) -File | Measure-Object Length -Sum).Sum
+          if ($bytes -gt 3000000) { throw "Installed Bolo exceeds the 3 MB budget ($bytes bytes)" }
           $diagnostic = (& $exe --diagnose | Out-String | ConvertFrom-Json)
           if ($LASTEXITCODE -ne 0 -or !$diagnostic.bundledFonts.'FTRegolaNeue-Regular') { throw 'Bolo diagnostics failed' }
           $process = Start-Process $exe -ArgumentList '--show-settings' -PassThru
@@ -68,5 +79,7 @@ jobs:
           if-no-files-found: error
           overwrite: true
           path: |
+            dist/Bolo-linux-*.deb
+            dist/Bolo-Setup-x86_64.exe
             dist/Bolo-linux-*.tar.gz
             dist/Bolo-windows-*.zip

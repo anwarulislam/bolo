@@ -33,7 +33,7 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 All platforms need internet access and a file-backed ChatGPT sign-in through Codex CLI. macOS requires version 13 or later. Windows uses the system WebView2 runtime. Linux uses GTK 3 and WebKitGTK 4.1. [Build and installation instructions for each platform](docs/BUILDING.md).
 
 1. Download the package for your operating system from [GitHub Releases](https://github.com/anwarulislam/bolo/releases), or [build Bolo from source](#build-from-source).
-2. Open Bolo from Applications on macOS, or launch the extracted Bolo executable on Windows or Linux.
+2. Open the DMG on macOS. On Windows, open `Bolo-Setup-x86_64.exe` and click **Install**. Setup lists missing Visual C++ and WebView2 runtimes and downloads them from Microsoft. On Ubuntu or Debian, open the `.deb` for your architecture in the software installer and click **Install**. Launch Bolo from your applications menu.
 3. Reuse your existing session, or select **Sign in with ChatGPT**.
 4. Allow microphone access. On macOS, grant Accessibility access for automatic paste. On Wayland, use Ctrl+V to paste.
 5. Choose a shortcut and try the practice recording.
@@ -56,7 +56,7 @@ Audio goes to ChatGPT for transcription. This is not an offline tool. [Read the 
 
 For development, install stable Rust and the [native prerequisites](docs/BUILDING.md), then run `cargo run --locked -- --show-settings` from the project directory.
 
-To package Windows or Linux, run `python scripts/package-desktop.py` on Windows or `python3 scripts/package-desktop.py` on Linux. The archive appears in `dist`. The packager checks that the unpacked application and its bundled files fit within 3,000,000 bytes. The system webview and other OS libraries are separate.
+To package Windows or Linux, run `python scripts/package-desktop.py --installer` on Windows or `python3 scripts/package-desktop.py --installer` on Debian or Ubuntu. The installer and portable archive appear in `dist`. The packager checks that the unpacked application and its bundled files fit within 3,000,000 bytes. The system webview and other OS libraries are separate.
 
 On macOS, install Xcode Command Line Tools and Python 3, then run:
 

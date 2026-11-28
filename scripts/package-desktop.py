@@ -158,6 +158,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", help="Rust target triple (defaults to the host)")
     parser.add_argument("--runtime-dir", type=Path, action="append", default=[])
+    parser.add_argument(
+        "--installer",
+        action="store_true",
+        help="Also create a Windows setup EXE or Debian package",
+    )
     args = parser.parse_args()
     os.chdir(ROOT)
     info = subprocess.check_output(["rustc", "-vV"], text=True)
@@ -167,6 +172,8 @@ def main():
     win = "windows" in target
     if not win and "linux" not in target:
         parser.error("Use scripts/build.sh for macOS")
+    if args.installer and win and target != "x86_64-pc-windows-msvc":
+        parser.error("Build the setup EXE with the x86_64-pc-windows-msvc target")
     binary = build(target, args.target is not None)
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
@@ -204,6 +211,22 @@ def main():
             archive = Path(tmp) / (name + ".tar.gz")
             with tarfile.open(archive, "w:gz", compresslevel=9) as tar:
                 tar.add(stage, arcname="Bolo")
+        if args.installer:
+            from desktop_installers import debian_package, windows_installer
+
+            version = (ROOT / "VERSION").read_text().strip()
+            if win:
+                installer = Path(tmp) / "Bolo-Setup-x86_64.exe"
+                windows_installer(stage, installer, version)
+            else:
+                arch = {"aarch64": "arm64", "x86_64": "amd64"}[target.split("-")[0]]
+                if os.environ.get("GITHUB_REF") == "refs/heads/beta":
+                    version += "~beta." + str(int(os.environ["GITHUB_RUN_NUMBER"]))
+                installer = Path(tmp) / f"Bolo-linux-{arch}.deb"
+                debian_package(stage, installer, arch, version)
+            if installer.stat().st_size > BUDGET:
+                raise SystemExit(f"{installer.name} exceeds the 3 MB download budget")
+            installer.replace(dist / installer.name)
         dest = dist / archive.name
         archive.replace(dest)
         print(
