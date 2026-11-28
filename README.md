@@ -32,7 +32,7 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 
 All platforms need internet access and a file-backed ChatGPT sign-in through Codex CLI. macOS requires version 13 or later. Windows uses the system WebView2 runtime. Linux uses GTK 3 and WebKitGTK 4.1. [Build and installation instructions for each platform](docs/BUILDING.md).
 
-1. [Build and install Bolo from this checkout](#build-from-source).
+1. Download the package for your operating system from [GitHub Releases](https://github.com/anwarulislam/bolo/releases), or [build Bolo from source](#build-from-source).
 2. Open Bolo from Applications on macOS, or launch the extracted Bolo executable on Windows or Linux.
 3. Reuse your existing session, or select **Sign in with ChatGPT**.
 4. Allow microphone access. On macOS, grant Accessibility access for automatic paste. On Wayland, use Ctrl+V to paste.

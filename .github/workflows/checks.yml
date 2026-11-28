@@ -24,57 +24,6 @@ jobs:
           bash -n scripts/build.sh
           python3 -m py_compile scripts/package-dmg.py
   desktop:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libasound2-dev libcurl4-openssl-dev libxdo-dev libxtst-dev libdbus-1-dev python3-pyatspi at-spi2-core dbus-x11 xvfb xauth xdotool
-      - name: Use stable Rust
-        run: rustup default stable
-      - name: Run tests
-        run: cargo test --locked
-      - name: Package and check size
-        run: python scripts/package-desktop.py
-      - name: Exercise the packaged Linux Settings UI
-        if: runner.os == 'Linux'
-        env:
-          GTK_MODULES: gail:atk-bridge
-          NO_AT_BRIDGE: "0"
-          LIBGL_ALWAYS_SOFTWARE: "1"
-        run: |
-          tar -xf dist/Bolo-linux-*.tar.gz -C "$RUNNER_TEMP"
-          dbus-run-session -- xvfb-run -a /usr/bin/python3 scripts/check-linux-ui.py "$RUNNER_TEMP/Bolo/Bolo"
-      - name: Run diagnostics from the Windows archive
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Expand-Archive (Get-ChildItem dist/Bolo-windows-*.zip).FullName -DestinationPath "$env:RUNNER_TEMP/bolo-test"
-          $exe = "$env:RUNNER_TEMP/bolo-test/Bolo/Bolo.exe"
-          $diagnostic = (& $exe --diagnose | Out-String | ConvertFrom-Json)
-          if ($LASTEXITCODE -ne 0 -or !$diagnostic.bundledFonts.'FTRegolaNeue-Regular') { throw 'Bolo diagnostics failed' }
-          $process = Start-Process $exe -ArgumentList '--show-settings' -PassThru
-          try {
-            $deadline = (Get-Date).AddSeconds(45)
-            while ((Get-Date) -lt $deadline) {
-              $process.Refresh()
-              if ($process.HasExited) { throw "Bolo exited with $($process.ExitCode)" }
-              if ($process.MainWindowTitle -eq 'Bolo Settings') { break }
-              Start-Sleep -Milliseconds 300
-            }
-            if ($process.MainWindowTitle -ne 'Bolo Settings') { throw 'Settings did not open' }
-          } finally {
-            if (!$process.HasExited) { $process.Kill() }
-          }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Bolo-${{ matrix.os }}
-          path: |
-            dist/Bolo-linux-*.tar.gz
-            dist/Bolo-windows-*.zip
+    uses: ./.github/workflows/desktop-packages.yml
+    with:
+      revision: ${{ github.sha }}

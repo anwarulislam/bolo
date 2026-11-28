@@ -1,11 +1,40 @@
 # Releasing Bolo
 
-Build and package releases locally.
-An App Store Connect app record, TestFlight build and App Store listing are not required.
+## GitHub Actions
+
+The **Release Bolo** workflow publishes a universal macOS DMG and ZIP, a Windows x86-64 ZIP, and Linux x86-64 and ARM64 archives. It runs the native tests and packaged-app checks before publishing. Each platform retains its 3,000,000-byte unpacked app limit. The Mac installer also includes Finder artwork.
+
+**Stable releases.** Set the same version in `VERSION` and `Cargo.toml`, update `Cargo.lock`, and increment `BUILD_NUMBER`. Commit those changes with the source you want to ship. Push the matching tag from that commit.
+
+```sh
+tag="v$(cat VERSION)"
+git tag "$tag"
+git push origin "$tag"
+```
+
+You can also use **Actions → Release Bolo → Run workflow**. An existing tag selects that tag’s commit. For a new tag, the workflow uses the selected revision and verifies the version before creating the tag. The optional `version` input accepts a stable tag such as `v0.1.4`. A blank input uses the selected revision’s `VERSION`.
+
+**Beta releases.** Each push to `beta` produces a prerelease tagged `beta-<run number>-<short SHA>`. The Mac beta uses an ad hoc signature and the workflow run number as its bundle build number. The latest stable download continues to point to the stable release.
+
+**Signing configuration.** Set the following repository Actions secrets for stable Mac releases. Beta builds use no signing secrets.
+
+| Secret | Value |
+| --- | --- |
+| `BOLO_SIGNING_P12_BASE64` | Base64-encoded P12 containing the signing certificate and private key |
+| `BOLO_SIGNING_P12_PASSWORD` | Password for that P12 |
+| `BOLO_NOTARY_KEY_P8_BASE64` | Base64-encoded App Store Connect team API private key for notarization |
+| `BOLO_NOTARY_KEY_ID` | API key ID |
+| `BOLO_NOTARY_ISSUER_ID` | Team API issuer ID |
+
+The first two secrets are required for stable releases. Use a Developer ID Application certificate and set all three notary secrets for Apple notarization. The workflow submits and staples both the app and the finished DMG. With signing credentials alone, it follows Bolo’s certificate-signed, unnotarized packaging mode and discloses that status in the release notes. The Windows ZIP contains the unsigned Windows build.
+
+GitHub publishes the draft once all expected files and SHA-256 checksums are present. A failed upload can be retried from the original run. A retry checks the tag’s commit and leaves an already-published release intact. Stable releases include generated notes, the Mac verification report and the promo video. Users can verify the downloads with the attached `SHA256SUMS-*.txt`.
+
+## Local macOS packaging
 
 ## Build
 
-1. Update `VERSION` and increase `BUILD_NUMBER`.
+1. Update the version files and increase `BUILD_NUMBER`.
 2. Run `cargo test --locked`.
 3. Set `BOLO_SIGNING_IDENTITY` to the intended signing identity.
 4. Run `./scripts/build.sh --universal`.
@@ -31,7 +60,7 @@ Use a separate Python environment for packaging:
 
 ```sh
 python3 -m venv .local/release-tools
-.local/release-tools/bin/pip install dmgbuild==1.6.7
+.local/release-tools/bin/pip install 'dmgbuild[badge-icons]==1.6.7'
 .local/release-tools/bin/python scripts/package-dmg.py
 ```
 
