@@ -195,12 +195,23 @@ impl Desktop {
                 "overlayPlacement" if ["bottom", "top"].contains(&value) => {
                     platform::set_choice(key, value)
                 }
+                "modifiers" if m.recording_key => {
+                    m.modifier_event(
+                        shortcut::dom_modifier_flags(value),
+                        None,
+                        0,
+                        self.started.elapsed(),
+                    );
+                }
                 "chord" if m.recording_key => {
                     if let Some((mods, name)) = value.split_once(':')
                         && let Ok(mods) = mods.parse()
-                        && let Some(key) = shortcut::from_dom(name, mods)
                     {
-                        m.save_key(key)
+                        if let Some(key) = shortcut::from_dom(name, mods) {
+                            m.save_key(key)
+                        } else {
+                            m.reject_capture_key("Unsupported shortcut key.".into())
+                        }
                     }
                 }
                 "copy" if !m.lease() => {
@@ -254,6 +265,7 @@ impl Desktop {
                 "cancel-auth" => m.cancel_auth(),
                 "capture" => m.capture_key(),
                 "end-capture" => m.end_capture(),
+                "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
                 "default-shortcut" if !m.phase.busy() => m.save_key(Shortcut::default()),
                 "command-space" if !m.phase.busy() => m.save_key(Shortcut::Chord {
                     code: 49,
@@ -347,7 +359,8 @@ impl Desktop {
         while let Ok(menu) = MenuEvent::receiver().try_recv() {
             self.action(&menu.id.0, el)?;
         }
-        self.model.tick(self.started.elapsed(), true);
+        self.model
+            .tick(self.started.elapsed(), !self.model.recording_key);
         if std::mem::take(&mut self.model.dirty) {
             self.draw(el)?;
         }

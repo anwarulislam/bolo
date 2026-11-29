@@ -1,6 +1,23 @@
 // The Rust controller owns the model and renders each page. Only local UI events cross this bridge.
 const send = (action) => window.webkit.messageHandlers.bolo.postMessage(action);
 let lastPage;
+let requestedRecorder = false;
+function placeRecorder() {
+  const popup = document.querySelector(".recorder-pop:not([hidden])");
+  if (!popup) return;
+  const anchor = document.querySelector(".recorder").getBoundingClientRect();
+  const width = popup.offsetWidth, height = popup.offsetHeight;
+  const center = anchor.left + anchor.width / 2;
+  const left = Math.max(10, Math.min(innerWidth - width - 10, center - width / 2));
+  const below = anchor.top - height - 9 < 10;
+  popup.classList.toggle("below", below);
+  popup.style.left = left + "px";
+  popup.style.top = Math.max(8, Math.min(innerHeight - height - 8,
+    below ? anchor.bottom + 9 : anchor.top - height - 9)) + "px";
+  popup.style.setProperty("--tip", Math.max(15, Math.min(width - 15, center - left)) + "px");
+}
+window.addEventListener("resize", placeRecorder);
+document.addEventListener("scroll", placeRecorder, true);
 function render(body, page, theme, accent) {
   const root = document.documentElement;
   root.dataset.theme = theme;
@@ -13,6 +30,7 @@ function render(body, page, theme, accent) {
   const expanded = [...document.querySelectorAll(".entry.expanded")].map(
     (el) => el.id
   );
+  const wasRecording = !!document.querySelector(".recorder-pop:not([hidden])");
   document.body.innerHTML = body;
   const studio = document.querySelector(".setup");
   voiceprint(studio?.querySelector(".sculpture"), Number(studio?.dataset.step));
@@ -37,6 +55,23 @@ function render(body, page, theme, accent) {
     const main = document.querySelector("main");
     if (main) main.scrollTop = oldScroll;
   }
+  const popup = document.querySelector(".recorder-pop");
+  const field = document.querySelector(".key-field");
+  if (popup && requestedRecorder) {
+    document.body.append(popup);
+    popup.hidden = false;
+    field.parentElement.classList.add("open");
+    field.setAttribute("aria-expanded", "true");
+    if (!wasRecording) field.scrollIntoView({ block: "nearest" });
+    placeRecorder();
+    if (!wasRecording || focused === "end-capture") popup.querySelector("button").focus({ preventScroll: true });
+  } else {
+    popup?.remove();
+    if (wasRecording) {
+      requestedRecorder = false;
+      if (page === lastPage) field?.focus({ preventScroll: true });
+    }
+  }
   lastPage = page;
   for (const el of document.querySelectorAll(".entry")) {
     const text = el.querySelector(".transcript");
@@ -56,7 +91,13 @@ function meter(time, level) {
     el.style.setProperty("--level", level);
 }
 document.addEventListener("click", (event) => {
+  const popup = document.querySelector(".recorder-pop:not([hidden])");
   const button = event.target.closest("button");
+  if (popup && !popup.contains(event.target)) {
+    send("end-capture");
+    if (button?.dataset.action === "capture") return;
+  }
+  if (button?.dataset.action === "capture") requestedRecorder = true;
   if (!button || button.disabled) return;
   if (button.classList.contains("expand")) {
     button.textContent = button.closest(".entry").classList.toggle("expanded")
@@ -65,6 +106,17 @@ document.addEventListener("click", (event) => {
   } else if (button.dataset.action) send(button.dataset.action);
 });
 document.addEventListener("keydown", (event) => {
+  const recorder = document.querySelector(".recorder-pop:not([hidden])");
+  if (recorder) {
+    if (event.key === "Tab") {
+      event.preventDefault();
+      recorder.querySelector("button").focus();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      send("end-capture");
+    }
+    return;
+  }
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
   if (
     event.key === "Escape" &&

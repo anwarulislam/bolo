@@ -286,6 +286,7 @@ impl Desktop {
             "cancel-auth" => m.cancel_auth(),
             "capture" => m.capture_key(),
             "end-capture" => m.end_capture(),
+            "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
             "default-shortcut" if !m.phase.busy() => m.save_key(Shortcut::default()),
             "command-space" if !m.phase.busy() => m.save_key(Shortcut::Chord {
                 code: 49,
@@ -463,7 +464,7 @@ impl Desktop {
         }
         self.model.tick(
             Duration::from_secs_f64(NSProcessInfo::processInfo().systemUptime()),
-            self.modifier_monitor.is_none(),
+            self.modifier_monitor.is_none() && !self.model.recording_key,
         );
         CAPTURE.set(self.model.recording_key);
         if WAIT_QUIT.get() && !self.model.lease() {
@@ -501,7 +502,7 @@ impl Desktop {
         }
     }
     fn update_modifier_monitor(&mut self) {
-        let monitor = self.model.key.pair().is_some()
+        let monitor = self.model.key.uses_modifier_events()
             && !self.model.recording_key
             && (self.model.ax || unsafe { CGPreflightListenEventAccess() });
         if monitor && self.modifier_monitor.is_none() {
@@ -633,7 +634,7 @@ impl Desktop {
                 .fold(0, |n, (_, v)| n | v);
                 toggle.setKeyEquivalentModifierMask(NSEventModifierFlags(mask));
             }
-        } else {
+        } else if m.key.uses_modifier_events() {
             toggle.setTitle(&s(&format!("{start}  ({})", m.key.caps().join(""))))
         }
         if matches!(
@@ -798,6 +799,13 @@ pub fn run(launch: Launch, mtm: MainThreadMarker) {
                 if e.r#type() == NSEventType::FlagsChanged {
                     queue_modifiers(e);
                 } else if CAPTURE.get() {
+                    let mods = shortcut::carbon_mods(e.modifierFlags().0 as u64);
+                    // Let the webview navigate to and activate the recorder's Close button.
+                    if (e.keyCode() == 48 && mods & !shortcut::SHIFT == 0)
+                        || (matches!(e.keyCode(), 36 | 49) && mods == 0)
+                    {
+                        return event.as_ptr();
+                    }
                     if !e.isARepeat() {
                         queue(Event::Chord(e.keyCode().into(), e.modifierFlags().0 as u64))
                     }
@@ -819,7 +827,8 @@ pub fn run(launch: Launch, mtm: MainThreadMarker) {
                         app.tick();
                         // Poll quickly only when modifier transitions or panel fades need it.
                         let fast = app.model.recording_key
-                            || (app.model.key.pair().is_some() && app.modifier_monitor.is_none())
+                            || (app.model.key.uses_modifier_events()
+                                && app.modifier_monitor.is_none())
                             || app.overlay.as_ref().is_some_and(Surface::animating);
                         if !fast {
                             timer

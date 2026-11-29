@@ -9,6 +9,11 @@ pub(super) const MASK: u32 = CMD | SHIFT | OPT | CTRL;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum Shortcut {
+    Unassigned,
+    Modifiers {
+        #[serde(rename = "modifierChord")]
+        mask: u32,
+    },
     Taps {
         #[serde(rename = "doubleTap")]
         sequence: Pair,
@@ -34,6 +39,22 @@ const KEYS: [(Modifier, &str, u64, u64); 8] = [
     (Modifier::LeftShift, "Left Shift", 2, 1 << 17),
     (Modifier::RightShift, "Right Shift", 4, 1 << 17),
 ];
+#[cfg(not(target_os = "macos"))]
+pub fn dom_modifier_flags(held: &str) -> u64 {
+    let codes = [
+        "MetaLeft",
+        "MetaRight",
+        "AltLeft",
+        "AltRight",
+        "ControlLeft",
+        "ControlRight",
+        "ShiftLeft",
+        "ShiftRight",
+    ];
+    held.split(',')
+        .filter_map(|code| codes.iter().position(|&name| name == code))
+        .fold(0, |flags, i| flags | KEYS[i].2 | KEYS[i].3)
+}
 pub fn modifiers_down(flags: u64, event_key: Option<u16>) -> ModifiersDown {
     let kinds = flags & 0x1e0000;
     if kinds == 0 {
@@ -52,6 +73,35 @@ pub fn modifiers_down(flags: u64, event_key: Option<u16>) -> ModifiersDown {
                 ModifiersDown::Single(*key)
             }),
         _ => ModifiersDown::Chord,
+    }
+}
+#[cfg(target_os = "macos")]
+const LABELS: [(u32, &str); 4] = [(CTRL, "⌃"), (OPT, "⌥"), (SHIFT, "⇧"), (CMD, "⌘")];
+#[cfg(not(target_os = "macos"))]
+const LABELS: [(u32, &str); 4] = [
+    (CTRL, "Ctrl"),
+    (OPT, "Alt"),
+    (SHIFT, "Shift"),
+    (CMD, "Super"),
+];
+pub fn modifier_labels(modifiers: u32) -> Vec<String> {
+    LABELS
+        .iter()
+        .filter(|(mask, _)| modifiers & mask != 0)
+        .map(|(_, label)| (*label).into())
+        .collect()
+}
+pub fn side_label(key: Modifier) -> (&'static str, &'static str) {
+    use Modifier::*;
+    match key {
+        LeftControl => ("L", LABELS[0].1),
+        RightControl => ("R", LABELS[0].1),
+        LeftOption => ("L", LABELS[1].1),
+        RightOption => ("R", LABELS[1].1),
+        LeftShift => ("L", LABELS[2].1),
+        RightShift => ("R", LABELS[2].1),
+        LeftCommand => ("L", LABELS[3].1),
+        RightCommand => ("R", LABELS[3].1),
     }
 }
 pub fn carbon_mods(flags: u64) -> u32 {
@@ -85,27 +135,19 @@ impl Shortcut {
         };
         Some([key(sequence.first)?, key(sequence.second)?])
     }
+    pub fn uses_modifier_events(self) -> bool {
+        matches!(self, Self::Taps { .. } | Self::Modifiers { .. })
+    }
     pub fn label(self) -> String {
         self.caps()
             .join(if cfg!(target_os = "macos") { "" } else { "+" })
     }
     pub fn caps(self) -> Vec<String> {
         match self {
+            Self::Unassigned => vec!["No shortcut".into()],
+            Self::Modifiers { mask } => modifier_labels(mask),
             Self::Chord { code, modifiers } => {
-                #[cfg(target_os = "macos")]
-                let labels = [(CTRL, "⌃"), (OPT, "⌥"), (SHIFT, "⇧"), (CMD, "⌘")];
-                #[cfg(not(target_os = "macos"))]
-                let labels = [
-                    (CTRL, "Ctrl"),
-                    (OPT, "Alt"),
-                    (SHIFT, "Shift"),
-                    (CMD, "Super"),
-                ];
-                let mut caps: Vec<_> = labels
-                    .into_iter()
-                    .filter(|(mask, _)| modifiers & mask != 0)
-                    .map(|(_, label)| label.to_owned())
-                    .collect();
+                let mut caps = modifier_labels(modifiers);
                 caps.push(key_name(code));
                 caps
             }
@@ -134,6 +176,16 @@ impl Shortcut {
         }
     }
     pub fn validate(self) -> Result<(), String> {
+        if self == Self::Unassigned {
+            return Ok(());
+        }
+        if let Self::Modifiers { mask } = self {
+            return if mask & !MASK == 0 && mask.count_ones() >= 2 {
+                Ok(())
+            } else {
+                Err("Hold at least two modifiers.".into())
+            };
+        }
         let Self::Chord { code, modifiers } = self else {
             return self
                 .pair()
@@ -259,4 +311,38 @@ pub fn key_name(code: u32) -> String {
         _ => return format!("Key {code}"),
     }
     .into()
+}
+
+#[cfg(test)]
+mod persisted_shortcuts {
+    use super::*;
+
+    #[test]
+    fn reads_existing_bindings_and_round_trips_new_states() {
+        for (json, expected) in [
+            (r#"{"keyCode":49,"modifiers":6144}"#, Shortcut::default()),
+            (
+                r#"{"doubleTap":{"first":54,"second":54}}"#,
+                Shortcut::Taps {
+                    sequence: Pair {
+                        first: 54,
+                        second: 54,
+                    },
+                },
+            ),
+            (
+                r#"{"modifierChord":6400}"#,
+                Shortcut::Modifiers {
+                    mask: CMD | CTRL | OPT,
+                },
+            ),
+            ("null", Shortcut::Unassigned),
+        ] {
+            assert_eq!(serde_json::from_str::<Shortcut>(json).unwrap(), expected);
+            assert!(expected.validate().is_ok());
+            let saved = serde_json::to_string(&expected).unwrap();
+            assert_eq!(serde_json::from_str::<Shortcut>(&saved).unwrap(), expected);
+        }
+        assert!(Shortcut::Modifiers { mask: CTRL }.validate().is_err());
+    }
 }

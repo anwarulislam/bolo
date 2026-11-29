@@ -136,6 +136,10 @@ impl Registration {
     }
     pub fn set(&mut self, spec: Shortcut) -> Result<(), String> {
         spec.validate()?;
+        if spec == Shortcut::Unassigned {
+            self.clear();
+            return Ok(());
+        }
         if self.current == Some(spec) {
             return Ok(());
         }
