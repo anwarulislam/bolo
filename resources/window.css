@@ -824,7 +824,51 @@ nav .icon {
 .home-summary strong { font-size: 17px; font-weight: 600; }
 .home-summary p { margin-top: 3px; }
 .home-summary button { margin-left: auto; }
-.data-row > strong { flex: 0 0 84px; }
+/* The summary and expanded note share one text column. */
+.privacy-item { border-bottom: 1px solid var(--line); }
+.privacy-item:last-child { border-bottom: 0; }
+.layout .group details.privacy-item { padding: 0; }
+.privacy-heading {
+  display: grid;
+  grid-template-columns: 29px minmax(0, 1fr) 18px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  color: var(--text);
+}
+.privacy-icon {
+  display: grid; place-items: center; height: 29px; width: 29px;
+  border-radius: 8px; color: var(--secondary); background: var(--well);
+}
+.privacy-icon .icon, .privacy-icon svg { width: 16px; height: 16px; }
+.privacy-copy { display: grid; gap: 3px; text-align: left; }
+.privacy-copy strong { font: 500 14px Regola, sans-serif; }
+.privacy-copy > span { color: var(--secondary); font: 400 12.5px/1.35 Regola, sans-serif; }
+.privacy-heading::before { display: none; }
+summary.privacy-heading { cursor: pointer; }
+summary.privacy-heading:hover .privacy-icon { color: var(--text); }
+.privacy-note {
+  margin: 0 16px 13px 41px; padding: 0 0 0 11px;
+  border-left: 2px solid var(--line);
+  color: var(--secondary); font: 400 13px/1.5 Regola, sans-serif;
+}
+.disclosure > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 11px; border-radius: 7px; color: var(--secondary);
+  background: var(--well); cursor: pointer;
+}
+.disclosure > summary:hover { color: var(--text); }
+.disclosure > summary::before { display: none; }
+.disclosure > p { margin: 9px 11px 4px; line-height: 1.5; }
+.disclosure > summary::after, summary.privacy-heading::after {
+  content: ""; justify-self: center; flex: none; width: 6px; height: 6px;
+  border: solid var(--secondary); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg); transition: transform 180ms ease;
+}
+.privacy-item[open]:not([data-closing]) > summary::after,
+.disclosure[open]:not([data-closing]) > summary::after {
+  transform: rotate(225deg);
+}
 .history-empty {
   display: grid; justify-items: center; align-content: center;
   min-height: 200px; padding: 24px; gap: 6px;

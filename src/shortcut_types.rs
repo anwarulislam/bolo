@@ -29,7 +29,9 @@ pub struct Pair {
     pub first: u16,
     pub second: u16,
 }
-const KEYS: [(Modifier, &str, u64, u64); 8] = [
+#[cfg(target_os = "macos")]
+pub const FN_FLAG: u64 = 1 << 23;
+const KEYS: &[(Modifier, &str, u64, u64)] = &[
     (Modifier::LeftCommand, "Left Command", 8, 1 << 20),
     (Modifier::RightCommand, "Right Command", 16, 1 << 20),
     (Modifier::LeftOption, "Left Option", 32, 1 << 19),
@@ -38,6 +40,8 @@ const KEYS: [(Modifier, &str, u64, u64); 8] = [
     (Modifier::RightControl, "Right Control", 8192, 1 << 18),
     (Modifier::LeftShift, "Left Shift", 2, 1 << 17),
     (Modifier::RightShift, "Right Shift", 4, 1 << 17),
+    #[cfg(target_os = "macos")]
+    (Modifier::Function, "Fn", FN_FLAG, FN_FLAG),
 ];
 #[cfg(not(target_os = "macos"))]
 pub fn dom_modifier_flags(held: &str) -> u64 {
@@ -57,11 +61,16 @@ pub fn dom_modifier_flags(held: &str) -> u64 {
 }
 pub fn modifiers_down(flags: u64, event_key: Option<u16>) -> ModifiersDown {
     let kinds = flags & 0x1e0000;
+    #[cfg(target_os = "macos")]
+    if flags & FN_FLAG != 0 {
+        return if kinds == 0 && event_key.is_none_or(|key| key == Modifier::Function as u16) {
+            ModifiersDown::Single(Modifier::Function)
+        } else {
+            ModifiersDown::Chord
+        };
+    }
     if kinds == 0 {
         return ModifiersDown::None;
-    }
-    if flags & (1 << 23) != 0 {
-        return ModifiersDown::Chord;
     }
     let mut keys = KEYS.iter().filter(|(_, _, mask, _)| flags & mask != 0);
     match (keys.next(), keys.next()) {
@@ -102,6 +111,8 @@ pub fn side_label(key: Modifier) -> (&'static str, &'static str) {
         RightShift => ("R", LABELS[2].1),
         LeftCommand => ("L", LABELS[3].1),
         RightCommand => ("R", LABELS[3].1),
+        #[cfg(target_os = "macos")]
+        Function => ("", "fn"),
     }
 }
 pub fn carbon_mods(flags: u64) -> u32 {
@@ -124,15 +135,18 @@ impl Default for Shortcut {
                 modifiers: CTRL | OPT,
             };
         }
-        Self::Taps {
-            sequence: Pair {
-                first: Modifier::RightCommand as u16,
-                second: Modifier::RightCommand as u16,
-            },
-        }
+        Self::double_tap(Modifier::RightCommand)
     }
 }
 impl Shortcut {
+    pub const fn double_tap(key: Modifier) -> Self {
+        Self::Taps {
+            sequence: Pair {
+                first: key as u16,
+                second: key as u16,
+            },
+        }
+    }
     pub const COMMAND_SPACE: Self = Self::Chord {
         code: 49,
         modifiers: CMD,

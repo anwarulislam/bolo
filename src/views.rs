@@ -121,7 +121,11 @@ fn toggle(label: &str, key: &str, on: bool) -> String {
 }
 fn side_cap(key: Modifier) -> String {
     let (side, label) = shortcut::side_label(key);
-    format!("<kbd><small>{side}</small>{label}</kbd>")
+    if side.is_empty() {
+        format!("<kbd>{label}</kbd>")
+    } else {
+        format!("<kbd><small>{side}</small>{label}</kbd>")
+    }
 }
 fn caps(key: Shortcut) -> String {
     let keys = match key.pair() {
@@ -385,6 +389,10 @@ fn shortcut_recorder(m: &Model) -> String {
         for label in shortcut::modifier_labels(m.capture_mods) {
             keys += &format!("<kbd>{label}</kbd>");
         }
+        #[cfg(target_os = "macos")]
+        if m.capture_mods & shortcut::FN_FLAG as u32 != 0 {
+            keys += &side_cap(Modifier::Function);
+        }
         let empty = if keys.is_empty() {
             "<span class='key-prompt'>Press your keys…</span>"
         } else {
@@ -413,6 +421,14 @@ fn shortcut_recorder(m: &Model) -> String {
         esc(&label)
     )
 }
+fn preset(action: &str, text: &str, label: &str, key: Shortcut) -> String {
+    format!(
+        "<button class='preset' data-action='{action}' aria-label='{}' title='{}'>{text}{}</button>",
+        esc(label),
+        esc(label),
+        caps(key)
+    )
+}
 fn shortcuts(m: &Model, setup: bool) -> String {
     let mut rows = row(
         "Toggle dictation",
@@ -438,18 +454,38 @@ fn shortcuts(m: &Model, setup: bool) -> String {
         hold
     };
     rows += &hold;
-    let default = Shortcut::default();
-    let presets = row(
-        "Presets",
+    let mut choices = preset(
+        "command-space",
         "",
-        &format!(
-            "<button class='preset' data-action='command-space' aria-label='{}'>{}</button><button class='preset' data-action='default-shortcut' aria-label='Default: {}'>Default {}</button>",
-            os_text("Command–Space", "Super–Space"),
-            caps(Shortcut::COMMAND_SPACE),
-            esc(&default.label()),
-            caps(default)
-        ),
+        os_text("Command–Space", "Super–Space"),
+        Shortcut::COMMAND_SPACE,
     );
+    #[cfg(target_os = "macos")]
+    {
+        choices += &preset(
+            "right-command-twice",
+            "",
+            "Right Command twice",
+            Shortcut::double_tap(Modifier::RightCommand),
+        );
+        choices += &preset(
+            "mac-dictation-shortcut",
+            "Default",
+            "Default: Fn / Globe twice",
+            Shortcut::double_tap(Modifier::Function),
+        );
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let default = Shortcut::default();
+        choices += &preset(
+            "default-shortcut",
+            "Default",
+            &format!("Default: {}", default.label()),
+            default,
+        );
+    }
+    let presets = row("Presets", "", &choices);
     let test = match m.test {
         "Listening" => row(
             &format!("Press {}", m.key.label()),
@@ -613,9 +649,15 @@ fn preferences(m: &Model) -> String {
 }
 fn privacy(m: &Model) -> String {
     let mut rows = String::new();
-    for (t, body, extra) in [
-        ("Audio", "Sent to ChatGPT for transcription.", ""),
+    for (icon, t, body, extra) in [
         (
+            "waveform",
+            "Audio",
+            "Sent to ChatGPT for transcription.",
+            "",
+        ),
+        (
+            "mic",
             "Recordings",
             os_text(
                 "Temporary files on this Mac.",
@@ -624,6 +666,7 @@ fn privacy(m: &Model) -> String {
             "Deleted after a successful transcription or Cancel. A failed recording is kept for Retry until you quit.",
         ),
         (
+            "doc.text",
             "Transcripts",
             os_text(
                 "Saved on this Mac. Delete any or all in History.",
@@ -632,19 +675,25 @@ fn privacy(m: &Model) -> String {
             "",
         ),
         (
+            "key",
             "Sign-in",
             "Shared with Codex CLI.",
             "Credentials stay in Codex CLI storage. This app makes no copy. To sign out, run “codex logout” in Terminal. This also signs out Codex CLI.",
         ),
     ] {
-        let d = if extra.is_empty() {
-            String::new()
+        let heading = format!(
+            "<span class='privacy-icon'>{}</span><span class='privacy-copy'><strong>{t}</strong><span>{body}</span></span>",
+            symbol(icon)
+        );
+        if extra.is_empty() {
+            rows += &format!(
+                "<div class='privacy-item'><div class='privacy-heading'>{heading}</div></div>"
+            );
         } else {
-            disclosure(&format!("{t} details"), extra)
-        };
-        rows += &format!(
-            "<div class='row data-row'><strong>{t}</strong><div class='detail'>{body}{d}</div></div>"
-        )
+            rows += &format!(
+                "<details class='privacy-item'><summary class='privacy-heading'>{heading}</summary><p class='privacy-note'>{extra}</p></details>"
+            );
+        }
     }
     group("Your data", &rows)
         + &format!(

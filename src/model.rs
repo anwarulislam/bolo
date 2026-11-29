@@ -642,6 +642,8 @@ impl Model {
         }
         if self.recording_key {
             let first = self.taps.pending(now, interval);
+            #[cfg(target_os = "macos")]
+            let mods = mods | (flags & shortcut::FN_FLAG) as u32;
             if self.capture_mods != mods || self.first_tap != first {
                 self.capture_mods = mods;
                 self.first_tap = first;

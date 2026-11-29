@@ -74,6 +74,8 @@ pub enum Modifier {
     RightShift = 60,
     RightOption = 61,
     RightControl = 62,
+    #[cfg(target_os = "macos")]
+    Function = 63,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]

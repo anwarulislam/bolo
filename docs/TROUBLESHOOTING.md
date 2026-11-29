@@ -41,7 +41,7 @@ Use **Copy Last Transcript** from the menu bar to recover the last result.
 Use **Settings → Shortcut → Test** to check receipt without recording.
 Command–Space often belongs to Spotlight or another app.
 Change that competing shortcut, or select a different shortcut in Bolo.
-The macOS default is two taps of Right Command. To restore it, choose **Default** in the shortcut presets.
+Bolo starts with two taps of Right Command. Choose the two right Command keycaps to restore that binding. The **Default** preset selects two taps of Fn/Globe. If Apple Dictation also opens with that gesture, choose a different Dictation shortcut in System Settings → Keyboard.
 
 ## Download and installation
 

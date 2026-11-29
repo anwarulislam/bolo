@@ -20,6 +20,10 @@ pub fn date_labels(apple_seconds: f64) -> (String, String) {
 }
 pub fn symbol(name: &str) -> String {
     let path = match name {
+        "waveform" => "M3 10v4m4-7v10m5-15v20m5-16v12m4-10v6",
+        "mic" => "M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6",
+        "doc.text" => "M5 3h9l5 5v13H5zM14 3v6h5M8 13h8m-8 4h6",
+        "key" => "M14 4a5 5 0 1 1-2 9l-7 7H2v-3l8-8a5 5 0 0 1 4-5zm3 3h.01",
         "house" => "M3 10l9-7 9 7v10h-6v-7H9v7H3z",
         "clock.arrow.circlepath" | "clock.fill" => "M3 12a9 9 0 1 0 2-6M3 3v5h5m4-2v6l4 2",
         "command" => "M8 8H5a3 3 0 1 1 3-3v14a3 3 0 1 1-3-3h14a3 3 0 1 1-3 3V5a3 3 0 1 1 3 3z",

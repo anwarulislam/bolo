@@ -287,7 +287,12 @@ impl Desktop {
             "capture" => m.capture_key(),
             "end-capture" => m.end_capture(),
             "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
-            "default-shortcut" if !m.phase.busy() => m.save_key(Shortcut::default()),
+            "right-command-twice" if !m.phase.busy() => {
+                m.save_key(Shortcut::double_tap(bolo::gestures::Modifier::RightCommand))
+            }
+            "mac-dictation-shortcut" if !m.phase.busy() => {
+                m.save_key(Shortcut::double_tap(bolo::gestures::Modifier::Function))
+            }
             "command-space" if !m.phase.busy() => m.save_key(Shortcut::COMMAND_SPACE),
             "test" if !m.phase.busy() => {
                 m.end_capture();

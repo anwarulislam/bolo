@@ -229,6 +229,31 @@ mod tests {
     use crate::gestures::{Modifier, ModifiersDown};
 
     #[test]
+    fn mac_dictation_preset_accepts_isolated_fn_taps() {
+        let preset = Shortcut::double_tap(Modifier::Function);
+        assert_eq!(
+            Shortcut::default().pair(),
+            Some([Modifier::RightCommand; 2])
+        );
+        assert_eq!(preset.pair(), Some([Modifier::Function; 2]));
+        assert!(preset.validate().is_ok());
+        let saved = serde_json::to_string(&preset).unwrap();
+        assert_eq!(serde_json::from_str::<Shortcut>(&saved).unwrap(), preset);
+        for event_key in [Some(63), None] {
+            assert_eq!(
+                modifiers_down(FN_FLAG, event_key),
+                ModifiersDown::Single(Modifier::Function)
+            );
+            assert_eq!(modifiers_down(0, event_key), ModifiersDown::None);
+        }
+        assert_eq!(
+            modifiers_down(FN_FLAG | (1 << 17), Some(63)),
+            ModifiersDown::Chord
+        );
+        assert_eq!(modifiers_down(FN_FLAG, Some(123)), ModifiersDown::Chord);
+    }
+
+    #[test]
     fn legacy_shortcuts_round_trip_and_retain_physical_sides() {
         for (encoded, label) in [
             (r#"{"keyCode":49,"modifiers":256}"#, "⌘Space"),
