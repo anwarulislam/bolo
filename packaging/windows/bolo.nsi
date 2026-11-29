@@ -2,6 +2,8 @@ Unicode true
 RequestExecutionLevel user
 ManifestDPIAware true
 Name "Bolo"
+Icon "bolo.ico"
+UninstallIcon "bolo.ico"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\Bolo"
 SetCompressor /SOLID lzma
@@ -68,6 +70,7 @@ Section "Bolo"
   File "${NOTICES}"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortCut "$SMPROGRAMS\Bolo.lnk" "$INSTDIR\Bolo.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bolo" "DisplayIcon" "$INSTDIR\Bolo.exe,0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bolo" "DisplayName" "Bolo"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bolo" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Bolo" "UninstallString" '"$INSTDIR\Uninstall.exe"'

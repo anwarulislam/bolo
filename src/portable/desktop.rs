@@ -77,7 +77,7 @@ impl Tray {
         menu.append(&PredefinedMenuItem::separator())?;
         item("quit", "Quit Bolo")?;
         let icon = tray_icon::Icon::from_rgba(
-            include_bytes!("../../packaging/bolo-32.rgba").to_vec(),
+            include_bytes!("../../packaging/tray-32.rgba").to_vec(),
             32,
             32,
         )?;

@@ -50,6 +50,9 @@ gtk = "0.18"
 x11rb = { version = "0.13", features = ["xtest"] }
 dbus = "0.9"
 
+[build-dependencies]
+embed-resource = "3.0"
+
 [profile.release]
 opt-level = "z"
 lto = "fat"

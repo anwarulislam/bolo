@@ -141,13 +141,8 @@ fn caps(key: Shortcut) -> String {
         esc(&key.label())
     )
 }
-fn mark() -> String {
-    format!(
-        "<span class='mark'>{}</span>",
-        [26, 50, 70, 44, 22]
-            .map(|h| format!("<i style='height:{h}%'></i>"))
-            .join("")
-    )
+fn mark() -> &'static str {
+    "<img class='mark' src='inkwave.svg' alt='' draggable='false'>"
 }
 fn tone(name: &'static str, class: &str) -> String {
     format!("<span class='{class}'>{}</span>", symbol(name))

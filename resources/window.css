@@ -210,20 +210,10 @@ button.quiet:hover,
   margin: 0 10px 18px;
 }
 .mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.3px;
+  display: inline-block;
+  flex: none;
   width: 20px;
   height: 20px;
-  border-radius: 5px;
-  background: var(--text);
-}
-.mark i {
-  display: block;
-  background: var(--canvas);
-  width: 1.6px;
-  border-radius: 2px;
 }
 nav button {
   width: 100%;
@@ -642,8 +632,7 @@ nav .icon {
   font-weight: 600;
   letter-spacing: -1.2px;
 }
-.studio-brand .mark { width: 24px; height: 25px; gap: 2px; background: none; }
-.studio-brand .mark i { width: 2.8px; background: #ffede7; }
+.studio-brand .mark { width: 24px; height: 24px; }
 .sculpture {
   position: absolute;
   z-index: -1;
@@ -819,8 +808,7 @@ nav .icon {
   border: 1px solid var(--line);
   border-radius: 14px;
 }
-.home-summary > .mark { width: 36px; height: 36px; border-radius: 10px; flex: none; gap: 2px; }
-.home-summary > .mark i { width: 2px; }
+.home-summary > .mark { width: 36px; height: 36px; }
 .home-summary strong { font-size: 17px; font-weight: 600; }
 .home-summary p { margin-top: 3px; }
 .home-summary button { margin-left: auto; }

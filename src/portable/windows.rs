@@ -35,6 +35,10 @@ fn resource(request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
                 .into_bytes(),
             ),
         ),
+        "/inkwave.svg" => (
+            "image/svg+xml",
+            Cow::Borrowed(include_bytes!("../../resources/inkwave.svg")),
+        ),
         "/sculpture.js" => (
             "text/javascript",
             Cow::Borrowed(include_bytes!("../../resources/sculpture.js")),
