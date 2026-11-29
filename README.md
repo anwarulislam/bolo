@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="website/README.md">Website</a> ·
+  <a href="https://anwar.bd/bolo/">Website</a> ·
   <a href="#install">Install</a> ·
   <a href="#see-it-in-action">Watch the demo</a> ·
   <a href="LICENSE">MIT license</a>
@@ -30,13 +30,22 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 
 ## Install
 
+Download Bolo 1.0.0 for your desktop.
+
+| Platform | Installer |
+| --- | --- |
+| macOS · Apple Silicon and Intel | [Download DMG](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo.dmg) |
+| Windows · x86-64 | [Download setup EXE](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo-Setup-x86_64.exe) |
+| Ubuntu / Debian | [AMD64](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo-linux-amd64.deb) · [ARM64](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo-linux-arm64.deb) |
+
+Portable archives and SHA-256 checksums are on the [1.0.0 release page](https://github.com/anwarulislam/bolo/releases/tag/v1.0.0).
+
 All platforms need internet access and a file-backed ChatGPT sign-in through Codex CLI. macOS requires version 13 or later. Windows uses the system WebView2 runtime. Linux uses GTK 3 and WebKitGTK 4.1. [Build and installation instructions for each platform](docs/BUILDING.md).
 
-1. Download the package for your operating system from [GitHub Releases](https://github.com/anwarulislam/bolo/releases), or [build Bolo from source](#build-from-source).
-2. Open the DMG on macOS. On Windows, open `Bolo-Setup-x86_64.exe` and click **Install**. Setup lists missing Visual C++ and WebView2 runtimes and downloads them from Microsoft. On Ubuntu or Debian, open the `.deb` for your architecture in the software installer and click **Install**. Launch Bolo from your applications menu.
-3. Reuse your existing session, or select **Sign in with ChatGPT**.
-4. Allow microphone access. On macOS, grant Accessibility access for automatic paste. On Wayland, use Ctrl+V to paste.
-5. Choose a shortcut and try the practice recording.
+1. Open the DMG on macOS. On Windows, open `Bolo-Setup-x86_64.exe` and click **Install**. Setup lists missing Visual C++ and WebView2 runtimes and downloads them from Microsoft. On Ubuntu or Debian, open the `.deb` for your architecture in the software installer and click **Install**. Launch Bolo from your applications menu.
+2. Reuse your existing session, or select **Sign in with ChatGPT**.
+3. Allow microphone access. On macOS, grant Accessibility access for automatic paste. On Wayland, use Ctrl+V to paste.
+4. Choose a shortcut and try the practice recording.
 
 ## A small tool that stays out of the way
 
