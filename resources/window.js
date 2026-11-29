@@ -14,6 +14,17 @@ function render(body, page, theme, accent) {
     (el) => el.id
   );
   document.body.innerHTML = body;
+  const studio = document.querySelector(".setup");
+  voiceprint(studio?.querySelector(".sculpture"), Number(studio?.dataset.step));
+  if (studio && page !== lastPage) {
+    studio.querySelector(".setup-content").classList.add("setup-enter");
+    studio.querySelector(".sculpture").classList.add("setup-enter");
+    if (lastPage !== undefined) {
+      const heading = studio.querySelector("h1");
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    }
+  }
   if (page === lastPage) {
     for (const el of document.querySelectorAll("details"))
       el.open = openDetails.includes(el.firstElementChild.textContent);
@@ -60,7 +71,10 @@ document.addEventListener("keydown", (event) => {
     document.querySelector('footer [data-action="back"]')
   )
     send("back");
-  if (event.key === "Enter" && event.target === document.body)
+  if (
+    event.key === "Enter" &&
+    (event.target === document.body || event.target.matches(".setup h1"))
+  )
     document.querySelector("footer .primary")?.click();
 });
 document.addEventListener("dragover", (e) => e.preventDefault());

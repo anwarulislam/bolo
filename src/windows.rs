@@ -62,7 +62,7 @@ impl Surface {
         let (w, h) = if overlay {
             (180., 40.)
         } else if setup {
-            (660., 520.)
+            (864., 572.)
         } else {
             (820., 600.)
         };
@@ -147,7 +147,7 @@ impl Surface {
             }
         }
         if !overlay {
-            let height = if setup { 52. } else { 40. };
+            let height = if setup { 28. } else { 40. };
             let (y, anchored_edge) = if web.isFlipped() {
                 (0., NSAutoresizingMaskOptions::ViewMaxYMargin)
             } else {

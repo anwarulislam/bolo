@@ -77,6 +77,16 @@ def main():
                 [executable, "--show-onboarding"], env=env, check=True, timeout=8
             )
             find("Dictate into any app")
+            for step, heading in [
+                ("Step 2 of 5, Access", "Enable your microphone"),
+                ("Step 3 of 5, Shortcut", "Choose your shortcut"),
+                ("Step 4 of 5, Try it", "Say a few words"),
+                ("Step 5 of 5, Ready", "Almost ready"),
+            ]:
+                click(step)
+                find(heading)
+            click("Back")
+            find("Say a few words")
         finally:
             process.terminate()
             process.wait(timeout=10)

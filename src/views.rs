@@ -157,7 +157,7 @@ fn instructions(m: &Model) -> String {
         format!("Press {} to start. Press it again to stop.", m.key.label())
     }
 }
-fn connection(m: &Model) -> String {
+fn connection(m: &Model, setup: bool) -> String {
     let check = icon_button("Check sign-in again", "refresh", "arrow.clockwise", "quiet");
     let (title, detail, controls, icon) = match m.connection {
         Connection::Connected => (
@@ -189,6 +189,12 @@ fn connection(m: &Model) -> String {
             "Install Codex CLI to sign in, then check again.",
             button("Install Codex", "docs", "") + &check,
             tone("exclamationmark.circle.fill", "bad"),
+        ),
+        Connection::Missing if setup => (
+            "ChatGPT account",
+            "Sign in through your browser.",
+            button("Sign in with ChatGPT", "sign-in", "primary"),
+            String::new(),
         ),
         Connection::Missing => (
             "Not signed in to ChatGPT",
@@ -345,7 +351,7 @@ fn permissions(m: &Model, setup: bool) -> String {
     }
     output
 }
-fn shortcuts(m: &Model) -> String {
+fn shortcuts(m: &Model, setup: bool) -> String {
     let mut rows = row(
         "Push to talk",
         os_text(
@@ -363,7 +369,7 @@ fn shortcuts(m: &Model) -> String {
         );
     }
     rows += &row("Toggle shortcut", "", &caps(m));
-    rows += &row(
+    let mut customize = row(
         "Change",
         "Press a key combination, or tap two modifier keys in order. Left and right are saved separately.",
         &button(
@@ -380,12 +386,15 @@ fn shortcuts(m: &Model) -> String {
             "",
         ),
     );
-    rows += &row(
+    customize += &row(
         "Presets",
         "",
         &(button(os_text("Command–Space", "Super–Space"), "command-space", "")
             + &button("Default", "default-shortcut", "")),
     );
+    if !setup {
+        rows += &customize;
+    }
     rows += &match m.test {
         "Listening" => row(
             &format!("Press {}", m.key.label()),
@@ -405,6 +414,12 @@ fn shortcuts(m: &Model) -> String {
         _ => row("Test shortcut", "", &button("Test", "test", "")),
     };
     let mut panel = group("", &rows);
+    if setup {
+        panel += &format!(
+            "<details class='disclosure'><summary>Customize shortcut</summary>{}</details>",
+            group("", &customize)
+        );
+    }
     if !m.key_error.is_empty() {
         let controls = if m.key_error.contains("System Settings") {
             button("Keyboard settings", "key-settings", "")
@@ -779,13 +794,14 @@ pub fn settings(m: &Model, page: usize) -> String {
     }
     let content = match page {
         1 => history(m),
-        2 => shortcuts(m),
+        2 => shortcuts(m, false),
         3 => appearance(),
         4 => preferences(m),
         5 => privacy(m),
         _ => {
             let actions = caps(m) + &button("Change", "page:2", "quiet");
-            let rows = connection(m) + &permissions(m, false) + &row("Shortcut", "", &actions);
+            let rows =
+                connection(m, false) + &permissions(m, false) + &row("Shortcut", "", &actions);
             let ins = instructions(m);
             let foot = if m.ready() {
                 &ins
@@ -885,13 +901,10 @@ fn practice(m: &Model) -> String {
         })
 }
 pub fn setup(m: &Model, step: usize) -> String {
-    let ticks = (0..5)
-        .map(|i| format!("<i class='{}'></i>", if i == step { "active" } else { "" }))
-        .collect::<String>();
     let (title, sub, content) = match step {
         1 => (
-            "Allow access",
-            "The microphone is required. Accessibility is optional.".into(),
+            "Enable your microphone",
+            "Allow microphone access to dictate. Turn on automatic paste if you want text inserted for you.".into(),
             format!(
                 "<div>{}{}</div>",
                 group("", &permissions(m, true)),
@@ -899,13 +912,13 @@ pub fn setup(m: &Model, step: usize) -> String {
             ),
         ),
         2 => (
-            "Choose a shortcut",
-            "Press it once to start dictation. Press it again to stop.".into(),
-            shortcuts(m),
+            "Choose your shortcut",
+            "Pick the keys you’ll use to start and stop dictation.".into(),
+            shortcuts(m, true),
         ),
         3 => (
-            "Try it",
-            "Say one sentence. The text stays in this window.".into(),
+            "Say a few words",
+            "Try a sentence out loud. Your transcript will appear here.".into(),
             practice(m),
         ),
         4 => {
@@ -1000,20 +1013,17 @@ pub fn setup(m: &Model, step: usize) -> String {
                 if m.ready() {
                     instructions(m)
                 } else {
-                    "Fix the items marked missing, or finish later in Settings.".into()
+                    "Review what’s missing below. You can come back to setup from Settings at any time.".into()
                 },
                 group("", &rows),
             )
         }
         _ => (
             "Dictate into any app",
-            "Press your shortcut, speak, and press it again.".into(),
+            "Connect your ChatGPT account to turn speech into text wherever you type.".into(),
             format!(
-                "<div class='samples'>{}{}{}</div><div>{}<p class='footnote'>Audio is sent to ChatGPT for transcription.</p>{}</div>",
-                caps(m),
-                symbol("arrow.right"),
-                recording("0:04", false),
-                group("", &connection(m)),
+                "<div>{}<p class='footnote'>Audio is sent to ChatGPT for transcription.</p>{}</div>",
+                group("", &connection(m, true)),
                 disclosure(
                     "Storage and account",
                     os_text(
@@ -1035,19 +1045,38 @@ pub fn setup(m: &Model, step: usize) -> String {
     } else if pending {
         "Skip for now"
     } else {
-        "Continue  →"
+        "Continue"
     };
+    let steps = STEPS.iter().enumerate().map(|(i, label)| {
+        let current = if i == step { " aria-current='step'" } else { "" };
+        format!("<li><button data-action='step:{i}' aria-label='Step {} of 5, {label}' title='{label}'{current}><span></span></button></li>", i + 1)
+    }).collect::<String>();
+    let back = if step > 0 {
+        button("Back", "back", "quiet")
+    } else {
+        String::new()
+    };
+    let next = button(next, "next", if pending { "skip" } else { "primary" });
     format!(
-        "<div class='setup'><header><span class='ticks'>{ticks}</span>{} of 5  {}</header><main><div class='page {}'>{}{content}</div></main><footer>{}{}</footer></div>",
-        step + 1,
+        "<div class='setup' data-step='{step}'>
+            <aside class='studio'>
+                <div class='studio-brand'>{}Bolo</div>
+                <div class='sculpture' aria-hidden='true'><canvas></canvas></div>
+                <nav class='journey' aria-label='Setup steps'>
+                    <div class='journey-caption'><span>{}</span><span>0{} / 05</span></div>
+                    <ol>{steps}</ol>
+                </nav>
+            </aside>
+            <div class='setup-panel'>
+                <main><div class='setup-content'>
+                    {}<div class='setup-fields'>{content}</div>
+                </div></main>
+                <footer>{back}{next}</footer>
+            </div>
+        </div>",
+        mark(),
         STEPS[step],
-        if step == 0 { "welcome" } else { "" },
+        step + 1,
         header(title, &sub),
-        if step > 0 {
-            button("Back", "back", "quiet")
-        } else {
-            "<span></span>".into()
-        },
-        button(next, "next", if pending { "" } else { "primary" })
     )
 }
