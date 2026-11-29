@@ -41,7 +41,7 @@ Use **Copy Last Transcript** from the menu bar to recover the last result.
 Use **Settings → Shortcut → Test** to check receipt without recording.
 Command–Space often belongs to Spotlight or another app.
 Change that competing shortcut, or select a different shortcut in Bolo.
-The default is Control–Option–Space.
+The macOS default is two taps of Right Command. To restore it, choose **Default** in the shortcut presets.
 
 ## Download and installation
 

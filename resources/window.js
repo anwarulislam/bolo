@@ -18,15 +18,58 @@ function placeRecorder() {
 }
 window.addEventListener("resize", placeRecorder);
 document.addEventListener("scroll", placeRecorder, true);
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const disclosureAnimations = new WeakMap();
+
+function moveDisclosure(details, open, from) {
+  disclosureAnimations.get(details)?.cancel();
+  details.dataset.moving = "";
+  details.toggleAttribute("data-closing", !open);
+  details.open = open;
+  const to = details.getBoundingClientRect().height;
+  details.open = true;
+  const animation = details.animate(
+    [{ height: from + "px" }, { height: to + "px" }],
+    { duration: 180, easing: "ease-in-out" }
+  );
+  disclosureAnimations.set(details, animation);
+  animation.onfinish = () => {
+    details.open = open;
+    delete details.dataset.moving;
+    delete details.dataset.closing;
+    disclosureAnimations.delete(details);
+  };
+}
+
+function switchAppearance(el) {
+  return {
+    checked: el.getAttribute("aria-checked"),
+    color: getComputedStyle(el).backgroundColor,
+    thumb: getComputedStyle(el.firstElementChild).transform,
+    moving: el.getAnimations().length > 0,
+  };
+}
 function render(body, page, theme, accent) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.dataset.accent = accent;
   const oldScroll = document.querySelector("main")?.scrollTop || 0;
   const focused = document.activeElement?.dataset.action;
-  const openDetails = [
-    ...document.querySelectorAll("details[open] summary"),
-  ].map((el) => el.textContent);
+  const disclosures = new Map();
+  const switches = new Map();
+  const focusedSummary = document.activeElement?.closest("summary")?.textContent;
+  if (page === lastPage) {
+    for (const el of document.querySelectorAll("details[open]")) {
+      disclosures.set(el.firstElementChild.textContent, {
+        open: !el.hasAttribute("data-closing"),
+        height: el.hasAttribute("data-moving") ? el.getBoundingClientRect().height : null,
+      });
+    }
+    if (!reducedMotion.matches) {
+      for (const el of document.querySelectorAll(".switch"))
+        switches.set(el.dataset.action, switchAppearance(el));
+    }
+  }
   const expanded = [...document.querySelectorAll(".entry.expanded")].map(
     (el) => el.id
   );
@@ -44,8 +87,22 @@ function render(body, page, theme, accent) {
     }
   }
   if (page === lastPage) {
-    for (const el of document.querySelectorAll("details"))
-      el.open = openDetails.includes(el.firstElementChild.textContent);
+    for (const el of document.querySelectorAll("details")) {
+      const summary = el.firstElementChild;
+      const state = disclosures.get(summary.textContent);
+      if (state?.height != null && !reducedMotion.matches)
+        moveDisclosure(el, state.open, state.height);
+      else el.open = !!state?.open;
+      if (focusedSummary === summary.textContent) summary.focus({ preventScroll: true });
+    }
+    for (const el of document.querySelectorAll(".switch")) {
+      const before = switches.get(el.dataset.action);
+      if (!before || (!before.moving && before.checked === el.getAttribute("aria-checked"))) continue;
+      const after = switchAppearance(el);
+      const timing = { duration: 160, easing: "ease-out" };
+      el.animate([{ backgroundColor: before.color }, { backgroundColor: after.color }], timing);
+      el.firstElementChild.animate([{ transform: before.thumb }, { transform: after.thumb }], timing);
+    }
     for (const id of expanded)
       document.getElementById(id)?.classList.add("expanded");
     if (focused)
@@ -96,6 +153,14 @@ document.addEventListener("click", (event) => {
   if (popup && !popup.contains(event.target)) {
     send("end-capture");
     if (button?.dataset.action === "capture") return;
+  }
+  const summary = event.target.closest("summary");
+  if (summary && !button && !reducedMotion.matches) {
+    event.preventDefault();
+    const details = summary.parentElement;
+    moveDisclosure(details, !details.open || details.hasAttribute("data-closing"),
+      details.getBoundingClientRect().height);
+    return;
   }
   if (button?.dataset.action === "capture") requestedRecorder = true;
   if (!button || button.disabled) return;

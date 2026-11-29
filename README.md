@@ -40,8 +40,8 @@ All platforms need internet access and a file-backed ChatGPT sign-in through Cod
 
 ## A small tool that stays out of the way
 
-- Push to talk. Hold either **Option (⌥)** key on macOS or **Alt** key on Windows and X11 on its own, speak when the listening bar appears, and release to transcribe. You can turn this off in **Settings → Shortcut**.
-- A configurable global shortcut. Click the hotkey in Settings → Shortcut to record a new one. You can record a key combination, hold multiple modifiers together, or tap two modifiers in sequence. Use × to clear the binding. Bolo remembers the side and order, such as **Double Right Command** or **Left Option → Right Option**. The default is **Control–Option–Space** on macOS or **Ctrl+Alt+Space** on Windows and Linux. On Wayland, approve a chord through the desktop shortcut dialog.
+- Push to talk is on by default. Hold either **Option (⌥)** key on macOS or **Alt** key on Windows and X11 on its own, speak when the listening bar appears, and release to transcribe. You can turn this off in **Settings → Shortcut**.
+- A configurable global shortcut. Click the hotkey in Settings → Shortcut to record a new one. You can record a key combination, hold multiple modifiers together, or tap two modifiers in sequence. Use × to clear the binding. Bolo remembers the side and order, such as **Double Right Command** or **Left Option → Right Option**. The default is two taps of **Right Command** on macOS, **Right Windows** on Windows, or **Right Super** on X11. Wayland uses **Ctrl+Alt+Space** through the desktop shortcut dialog.
 - A compact recording pill with input level, elapsed time, cancel and stop.
 - Automatic paste on macOS, Windows and X11. For manual paste use **Command–V** on macOS or **Ctrl+V** on Windows and Linux.
 - Onboarding with permission recovery and an in-app practice step.

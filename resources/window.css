@@ -325,11 +325,27 @@ main {
 .disclosure {
   margin-top: 8px;
 }
+details { display: flow-root; }
+details[data-moving] { overflow: hidden; }
 details summary {
+  list-style: none;
   font-size: 12px;
   font-weight: 500;
   cursor: default;
 }
+details summary::-webkit-details-marker { display: none; }
+details summary::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 7px 1px 2px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  transition: transform 180ms ease;
+}
+details[open]:not([data-closing]) > summary::before { transform: rotate(135deg); }
 details p {
   margin: 6px 0;
 }
@@ -353,7 +369,8 @@ details p {
   border: 1px solid var(--line);
 }
 .switch {
-  width: 34px;
+  width: 36px;
+  flex: none;
   min-height: 20px;
   height: 20px;
   border: 0;
@@ -372,8 +389,9 @@ details p {
 }
 .switch[aria-checked="true"] {
   background: var(--accent);
-  justify-content: flex-end;
 }
+:root[data-accent="system"] .switch[aria-checked="true"] { background: #2878df; }
+.switch[aria-checked="true"] i { transform: translateX(16px); }
 .seg {
   background: var(--well);
   border-radius: 8px;
@@ -548,6 +566,7 @@ fieldset:disabled {
 }
 @media (prefers-reduced-motion: reduce) {
   *,
+  *::before,
   *::after {
     animation: none !important;
     transition: none !important;
@@ -568,9 +587,6 @@ nav button.selected {
 nav .icon {
   width: 16px;
   height: 13px;
-}
-.switch {
-  width: 36px;
 }
 .swatch[aria-pressed="true"]::after {
   content: "✓";
@@ -793,6 +809,7 @@ nav .icon {
 .layout .group details { padding: 7px 0; }
 .layout .group .detail details { padding: 0; }
 .layout .presets, .layout .disclosure { margin-top: 0; }
+.layout .permission-info > .disclosure { margin-top: 12px; }
 .home-summary {
   display: flex;
   gap: 14px;
@@ -897,4 +914,24 @@ nav .icon {
   padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line);
   color: var(--text); background: var(--surface); box-shadow: 0 2px 8px #0002;
   font: 500 12px Regola, sans-serif; white-space: nowrap; pointer-events: none;
+}
+
+
+.preset {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 6px;
+}
+.preset .caps kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 21px;
+  height: 20px;
+  padding: 0 5px;
+  background: var(--well);
+  border: 0;
+  border-radius: 5px;
+  font: 500 12px Regola, sans-serif;
 }

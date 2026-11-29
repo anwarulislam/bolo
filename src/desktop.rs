@@ -288,10 +288,7 @@ impl Desktop {
             "end-capture" => m.end_capture(),
             "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
             "default-shortcut" if !m.phase.busy() => m.save_key(Shortcut::default()),
-            "command-space" if !m.phase.busy() => m.save_key(Shortcut::Chord {
-                code: 49,
-                modifiers: shortcut::CMD,
-            }),
+            "command-space" if !m.phase.busy() => m.save_key(Shortcut::COMMAND_SPACE),
             "test" if !m.phase.busy() => {
                 m.end_capture();
                 m.test = if m.key_error.is_empty() {

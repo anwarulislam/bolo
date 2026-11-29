@@ -123,11 +123,10 @@ fn side_cap(key: Modifier) -> String {
     let (side, label) = shortcut::side_label(key);
     format!("<kbd><small>{side}</small>{label}</kbd>")
 }
-fn caps(m: &Model) -> String {
-    let keys = match m.key.pair() {
+fn caps(key: Shortcut) -> String {
+    let keys = match key.pair() {
         Some(pair) => pair.map(side_cap).join(""),
-        None => m
-            .key
+        None => key
             .caps()
             .iter()
             .map(|t| format!("<kbd>{}</kbd>", esc(t)))
@@ -135,7 +134,7 @@ fn caps(m: &Model) -> String {
     };
     format!(
         "<span class='caps' aria-label='{}'>{keys}</span>",
-        esc(&m.key.label())
+        esc(&key.label())
     )
 }
 fn mark() -> String {
@@ -367,7 +366,7 @@ fn permissions(m: &Model, setup: bool) -> String {
 fn shortcut_recorder(m: &Model) -> String {
     let assigned = m.key != Shortcut::Unassigned;
     let value = if assigned {
-        caps(m)
+        caps(m.key)
     } else {
         "Add hotkey".into()
     };
@@ -439,11 +438,17 @@ fn shortcuts(m: &Model, setup: bool) -> String {
         hold
     };
     rows += &hold;
+    let default = Shortcut::default();
     let presets = row(
         "Presets",
         "",
-        &(button(os_text("Command–Space", "Super–Space"), "command-space", "")
-            + &button("Default", "default-shortcut", "")),
+        &format!(
+            "<button class='preset' data-action='command-space' aria-label='{}'>{}</button><button class='preset' data-action='default-shortcut' aria-label='Default: {}'>Default {}</button>",
+            os_text("Command–Space", "Super–Space"),
+            caps(Shortcut::COMMAND_SPACE),
+            esc(&default.label()),
+            caps(default)
+        ),
     );
     let test = match m.test {
         "Listening" => row(
@@ -643,7 +648,7 @@ fn privacy(m: &Model) -> String {
     }
     group("Your data", &rows)
         + &format!(
-            "<div>{}{}</div><div class='row'>{}<strong>Bolo</strong><span class='detail'>Version {}</span><div class='controls'>{}</div></div>",
+            "<div class='permission-info'>{}{}</div><div class='row'>{}<strong>Bolo</strong><span class='detail'>Version {}</span><div class='controls'>{}</div></div>",
             group("Permissions", &permissions(m, false)),
             disclosure("About these permissions", PERMISSIONS),
             mark(),

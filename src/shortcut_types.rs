@@ -117,13 +117,26 @@ pub fn carbon_mods(flags: u64) -> u32 {
 }
 impl Default for Shortcut {
     fn default() -> Self {
-        Self::Chord {
-            code: 49,
-            modifiers: CTRL | OPT,
+        #[cfg(target_os = "linux")]
+        if crate::native::wayland() {
+            return Self::Chord {
+                code: 49,
+                modifiers: CTRL | OPT,
+            };
+        }
+        Self::Taps {
+            sequence: Pair {
+                first: Modifier::RightCommand as u16,
+                second: Modifier::RightCommand as u16,
+            },
         }
     }
 }
 impl Shortcut {
+    pub const COMMAND_SPACE: Self = Self::Chord {
+        code: 49,
+        modifiers: CMD,
+    };
     pub fn pair(self) -> Option<[Modifier; 2]> {
         let Self::Taps { sequence } = self else {
             return None;
@@ -320,7 +333,13 @@ mod persisted_shortcuts {
     #[test]
     fn reads_existing_bindings_and_round_trips_new_states() {
         for (json, expected) in [
-            (r#"{"keyCode":49,"modifiers":6144}"#, Shortcut::default()),
+            (
+                r#"{"keyCode":49,"modifiers":6144}"#,
+                Shortcut::Chord {
+                    code: 49,
+                    modifiers: CTRL | OPT,
+                },
+            ),
             (
                 r#"{"doubleTap":{"first":54,"second":54}}"#,
                 Shortcut::Taps {

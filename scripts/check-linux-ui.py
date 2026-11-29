@@ -79,7 +79,13 @@ def main():
                 find(content)
             click("Test")
             find("Microphone off")
-            subprocess.run(["xdotool", "key", "ctrl+alt+space"], check=True)
+            # Send the physical right Super key on the Xvfb US keyboard.
+            # xdotool expands the Super_R keysym to both left and right Super.
+            double_right = (
+                "xdotool keydown 134 sleep .09 keyup 134 sleep .09 "
+                "keydown 134 sleep .09 keyup 134"
+            ).split()
+            subprocess.run(double_right, check=True)
             find("Shortcut received")
             click("Done")
             click("Remove hotkey")
@@ -111,12 +117,6 @@ def main():
             click("Done")
             click("Record new hotkey, currently Ctrl+Alt+Super")
             find("Press your keys")
-            # Send the physical right Super key on the Xvfb US keyboard.
-            # xdotool expands the Super_R keysym to both left and right Super.
-            double_right = (
-                "xdotool keydown 134 sleep .09 keyup 134 sleep .09 "
-                "keydown 134 sleep .09 keyup 134"
-            ).split()
             subprocess.run(double_right, check=True)
             find("Record new hotkey, currently Double Right Super", button=True)
             click("Test")
