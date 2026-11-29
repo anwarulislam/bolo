@@ -15,9 +15,14 @@ case "$CHANNEL" in
     mode=(--preview)
     ;;
   stable)
-    : "${BOLO_SIGNING_IDENTITY:?Missing stable signing identity}"
-    [[ $BOLO_SIGNING_IDENTITY != '-' ]]
-    mode=(--unnotarized)
+    if [[ $TAG == v1.0.0 ]]; then
+      export BOLO_SIGNING_IDENTITY=-
+      mode=(--ad-hoc)
+    else
+      : "${BOLO_SIGNING_IDENTITY:?Missing stable signing identity}"
+      [[ $BOLO_SIGNING_IDENTITY != '-' ]]
+      mode=(--unnotarized)
+    fi
     ;;
   *) exit 2 ;;
 esac
@@ -35,7 +40,9 @@ else
   "$python" scripts/package-dmg.py "${mode[@]}" --output "$dmg"
 fi
 if [[ $CHANNEL == stable ]]; then
-  codesign --force --sign "$BOLO_SIGNING_IDENTITY" --timestamp "$dmg"
+  timestamp=--timestamp
+  if [[ $BOLO_SIGNING_IDENTITY == - ]]; then timestamp=--timestamp=none; fi
+  codesign --force --sign "$BOLO_SIGNING_IDENTITY" "$timestamp" "$dmg"
   cp docs/media/Bolo-Promo.mp4 "$out/"
 fi
 if [[ ${BOLO_NOTARIZE:-0} == 1 ]]; then

@@ -64,13 +64,13 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/dmg-tools"
           "$RUNNER_TEMP/dmg-tools/bin/pip" install 'dmgbuild[badge-icons]==1.6.7'
       - name: Import the stable signing identity
-        if: needs.source.outputs.channel == 'stable'
+        if: needs.source.outputs.channel == 'stable' && needs.source.outputs.tag != 'v1.0.0'
         env:
           CERTIFICATE: ${{ secrets.BOLO_SIGNING_P12_BASE64 }}
           PASSWORD: ${{ secrets.BOLO_SIGNING_P12_PASSWORD }}
         run: bash automation/.github/scripts/import-identity.sh
       - name: Configure Apple notarization
-        if: needs.source.outputs.channel == 'stable'
+        if: needs.source.outputs.channel == 'stable' && needs.source.outputs.tag != 'v1.0.0'
         env:
           KEY_BASE64: ${{ secrets.BOLO_NOTARY_KEY_P8_BASE64 }}
           KEY_ID: ${{ secrets.BOLO_NOTARY_KEY_ID }}
@@ -89,6 +89,7 @@ jobs:
         working-directory: source
         env:
           CHANNEL: ${{ needs.source.outputs.channel }}
+          TAG: ${{ needs.source.outputs.tag }}
         run: bash ../automation/.github/scripts/package-mac-release.sh
       - uses: actions/upload-artifact@v4
         with:

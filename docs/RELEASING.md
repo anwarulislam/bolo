@@ -14,6 +14,8 @@ git push origin "$tag"
 
 You can also use **Actions → Release Bolo → Run workflow**. An existing tag selects that tag’s commit. For a new tag, the workflow uses the selected revision and verifies the version before creating the tag. The optional `version` input accepts a stable tag such as `v0.1.4`. A blank input uses the selected revision’s `VERSION`.
 
+Version 1.0.0 uses ad hoc signing for macOS and is unnotarized. Ordinary pushes to main do not publish a release.
+
 **Beta releases.** Each push to `beta` produces a prerelease tagged `beta-<run number>-<short SHA>`. The Mac beta uses an ad hoc signature and the workflow run number as its bundle build number. The latest stable download continues to point to the stable release.
 
 **Signing configuration.** Set the following repository Actions secrets for stable Mac releases. Beta builds use no signing secrets.

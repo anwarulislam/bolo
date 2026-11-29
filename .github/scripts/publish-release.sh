@@ -46,6 +46,8 @@ cat > "$notes" <<'NOTES'
 NOTES
 if [[ $CHANNEL == beta ]]; then
   echo "Beta build from commit $RELEASE_SHA. The Mac app uses an ad hoc signature." >> "$notes"
+elif jq -e '.ad_hoc' Bolo.json >/dev/null; then
+  echo 'The macOS app and disk image are ad hoc signed and unnotarized.' >> "$notes"
 elif jq -e '.notarized_app_verified' Bolo.json >/dev/null; then
   echo 'Apple notarization was verified for the Mac app and installer.' >> "$notes"
 else
