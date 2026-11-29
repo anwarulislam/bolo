@@ -76,11 +76,8 @@ impl Tray {
         item("setup", "Run Setup Again…")?;
         menu.append(&PredefinedMenuItem::separator())?;
         item("quit", "Quit Bolo")?;
-        let icon = tray_icon::Icon::from_rgba(
-            include_bytes!("../../packaging/tray-32.rgba").to_vec(),
-            32,
-            32,
-        )?;
+        const TRAY_RGBA: &[u8; 32 * 32 * 4] = include_bytes!("../../packaging/tray-32.rgba");
+        let icon = tray_icon::Icon::from_rgba(TRAY_RGBA.to_vec(), 32, 32)?;
         let tray = TrayIconBuilder::new()
             .with_icon(icon)
             .with_menu(Box::new(menu))

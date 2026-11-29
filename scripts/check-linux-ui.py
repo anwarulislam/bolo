@@ -72,7 +72,7 @@ def main():
                 ("History", "No transcripts yet"),
                 ("Appearance", "Theme"),
                 ("Preferences", "Open at login"),
-                ("Privacy", "Sent to ChatGPT"),
+                ("Privacy", "Recordings Temporary files on this computer."),
                 ("Shortcut", "Test shortcut"),
             ]:
                 click(page)

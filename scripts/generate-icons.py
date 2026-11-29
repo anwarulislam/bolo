@@ -34,7 +34,7 @@ def launcher(size):
 def template(size, outline=False):
     # A light keyline keeps the portable tray glyph visible on dark taskbars.
     stroke = 'stroke="#e8fff2" stroke-width="17" paint-order="stroke" stroke-linejoin="round"' if outline else ""
-    return render(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="76 62 266 282">'
+    return render(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="68 62 282 282">'
                   f'<path d="{GLYPH}" fill="#102625" fill-rule="evenodd" {stroke}/></svg>', size)
 
 
