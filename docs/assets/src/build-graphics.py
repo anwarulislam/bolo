@@ -6,8 +6,7 @@ SVGs render identically on GitHub and anywhere else (no font loading needed).
     python3 -m venv /tmp/gv-venv && /tmp/gv-venv/bin/pip install fonttools brotli uharfbuzz resvg-py
     /tmp/gv-venv/bin/python docs/assets/src/build-graphics.py
 
-Writes docs/assets/*.svg, PNG renders next to them (when resvg-py is installed), and a
-copy of the social preview PNG to website/dist/assets/social-preview.png.
+Writes docs/assets/*.svg, PNG renders next to them (when resvg-py is installed).
 """
 import pathlib
 import uharfbuzz as hb
@@ -16,7 +15,7 @@ from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-FONTS = ROOT / "website" / "dist" / "fonts"
+FONTS = ROOT / "resources" / "Fonts"
 OUT = ROOT / "docs" / "assets"
 
 
@@ -54,18 +53,14 @@ class Face:
         return pen.getCommands()
 
 
-REG = Face(FONTS / "FTRegolaNeue-Regular.woff2")
-MED = Face(FONTS / "FTRegolaNeue-Medium.woff2")
+REG = Face(FONTS / "FTRegolaNeue-Regular.otf")
+MED = Face(FONTS / "FTRegolaNeue-Medium.otf")
 
-BARS = [(18.3, 39.8, 20.3), (32.3, 30.5, 39.0), (46.4, 22.7, 54.7), (60.4, 32.8, 34.5), (74.3, 41.4, 17.2)]
+ICON = (ROOT / "resources/inkwave.svg").read_text().strip()
 
 
-def app_icon(x, y, size, uid):
-    k = size / 100
-    bars = "".join(f'<rect x="{x + bx * k:.2f}" y="{y + by * k:.2f}" width="{7.45 * k:.2f}" height="{bh * k:.2f}" rx="{3.72 * k:.2f}"/>' for bx, by, bh in BARS)
-    return (f'<defs><linearGradient id="ig{uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2B2B2D"/><stop offset="1" stop-color="#1D1D1F"/></linearGradient></defs>'
-            f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{22.6 * k:.2f}" fill="url(#ig{uid})"/>'
-            f'<g fill="#EBEBEB">{bars}</g>')
+def app_icon(x, y, size):
+    return ICON.replace('width="350" height="350"', f'x="{x}" y="{y}" width="{size}" height="{size}"', 1)
 
 
 def pill(cx, cy, scale, theme):
@@ -128,7 +123,7 @@ def social():
     bg, ink, ink2, ink3 = "#F4F4F3", "#1C1C1E", "#5E5E63", "#75757A"
     b = [f'<rect width="{W}" height="{H}" fill="{bg}"/>']
     # Left: identity and the one claim.
-    b.append(app_icon(88, 104, 96, "s"))
+    b.append(app_icon(88, 104, 96))
     b.append(f'<path d="{MED.path("Bolo", 84, 316, 92, tracking=-0.02)}" fill="{ink}"/>')
     b.append(f'<path d="{REG.path("Dictate into any app", 88, 386, 40, tracking=-0.01)}" fill="{ink2}"/>')
     b.append(f'<path d="{REG.path("on your Mac.", 88, 436, 40, tracking=-0.01)}" fill="{ink2}"/>')
@@ -152,7 +147,7 @@ def hero(theme):
     icon = 84
     gap = 28
     x0 = (W - (icon + gap + tw)) / 2
-    b.append(app_icon(x0, 108, icon, theme[0]))
+    b.append(app_icon(x0, 108, icon))
     b.append(f'<path d="{MED.path(title, x0 + icon + gap, 178, 84, tracking=-0.02)}" fill="{ink}"/>')
     b.append(f'<path d="{REG.path("Dictate into any app on your Mac.", W / 2, 262, 38, tracking=-0.01, anchor="middle")}" fill="{ink2}"/>')
     b.append(pill(W / 2, 382, 1.9, theme))
@@ -179,7 +174,7 @@ def main():
         target = OUT / name.replace(".svg", ".png")
         target.write_bytes(data)
         print("wrote", target)
-        if name == "social-preview.svg":
+        if name == "social-preview.svg" and (ROOT / "website/dist/assets").is_dir():
             (ROOT / "website" / "dist" / "assets" / "social-preview.png").write_bytes(data)
 
 

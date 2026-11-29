@@ -35,6 +35,14 @@ fn resource(request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
                 .into_bytes(),
             ),
         ),
+        "/inkwave.svg" => (
+            "image/svg+xml",
+            Cow::Borrowed(include_bytes!("../../resources/inkwave.svg")),
+        ),
+        "/sculpture.js" => (
+            "text/javascript",
+            Cow::Borrowed(include_bytes!("../../resources/sculpture.js")),
+        ),
         "/window.js" => (
             "text/javascript",
             Cow::Owned(
@@ -92,7 +100,7 @@ impl Surface {
     ) -> Result<Self, Box<dyn Error>> {
         let overlay = kind == Kind::Overlay;
         let (name, w, h, min_w, min_h) = match kind {
-            Kind::Setup => ("Set Up Bolo", 660., 520., 600., 480.),
+            Kind::Setup => ("Set Up Bolo", 864., 572., 600., 480.),
             Kind::Settings => ("Bolo Settings", 820., 600., 720., 540.),
             Kind::Overlay => ("Bolo", 180., 40., 1., 1.),
         };

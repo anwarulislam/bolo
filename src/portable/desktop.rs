@@ -76,11 +76,8 @@ impl Tray {
         item("setup", "Run Setup Again…")?;
         menu.append(&PredefinedMenuItem::separator())?;
         item("quit", "Quit Bolo")?;
-        let icon = tray_icon::Icon::from_rgba(
-            include_bytes!("../../packaging/bolo-32.rgba").to_vec(),
-            32,
-            32,
-        )?;
+        const TRAY_RGBA: &[u8; 32 * 32 * 4] = include_bytes!("../../packaging/tray-32.rgba");
+        let icon = tray_icon::Icon::from_rgba(TRAY_RGBA.to_vec(), 32, 32)?;
         let tray = TrayIconBuilder::new()
             .with_icon(icon)
             .with_menu(Box::new(menu))
@@ -195,12 +192,23 @@ impl Desktop {
                 "overlayPlacement" if ["bottom", "top"].contains(&value) => {
                     platform::set_choice(key, value)
                 }
+                "modifiers" if m.recording_key => {
+                    m.modifier_event(
+                        shortcut::dom_modifier_flags(value),
+                        None,
+                        0,
+                        self.started.elapsed(),
+                    );
+                }
                 "chord" if m.recording_key => {
                     if let Some((mods, name)) = value.split_once(':')
                         && let Ok(mods) = mods.parse()
-                        && let Some(key) = shortcut::from_dom(name, mods)
                     {
-                        m.save_key(key)
+                        if let Some(key) = shortcut::from_dom(name, mods) {
+                            m.save_key(key)
+                        } else {
+                            m.reject_capture_key("Unsupported shortcut key.".into())
+                        }
                     }
                 }
                 "copy" if !m.lease() => {
@@ -254,11 +262,9 @@ impl Desktop {
                 "cancel-auth" => m.cancel_auth(),
                 "capture" => m.capture_key(),
                 "end-capture" => m.end_capture(),
+                "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
                 "default-shortcut" if !m.phase.busy() => m.save_key(Shortcut::default()),
-                "command-space" if !m.phase.busy() => m.save_key(Shortcut::Chord {
-                    code: 49,
-                    modifiers: shortcut::CMD,
-                }),
+                "command-space" if !m.phase.busy() => m.save_key(Shortcut::COMMAND_SPACE),
                 "test" if !m.phase.busy() => {
                     m.end_capture();
                     m.test = if m.key_error.is_empty() {
@@ -347,7 +353,8 @@ impl Desktop {
         while let Ok(menu) = MenuEvent::receiver().try_recv() {
             self.action(&menu.id.0, el)?;
         }
-        self.model.tick(self.started.elapsed(), true);
+        self.model
+            .tick(self.started.elapsed(), !self.model.recording_key);
         if std::mem::take(&mut self.model.dirty) {
             self.draw(el)?;
         }

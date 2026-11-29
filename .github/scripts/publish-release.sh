@@ -2,7 +2,7 @@
 set -euo pipefail
 repo=$GITHUB_REPOSITORY
 cd packages
-assets=(Bolo.dmg Bolo-macos-universal.zip Bolo-windows-x86_64.zip Bolo-linux-x86_64.tar.gz Bolo-linux-aarch64.tar.gz Bolo.json)
+assets=(Bolo.dmg Bolo-macos-universal.zip Bolo-Setup-x86_64.exe Bolo-linux-amd64.deb Bolo-linux-arm64.deb Bolo-windows-x86_64.zip Bolo-linux-x86_64.tar.gz Bolo-linux-aarch64.tar.gz Bolo.json)
 case "$CHANNEL" in
   beta)
     title="Bolo Beta $GITHUB_RUN_NUMBER"
@@ -40,8 +40,8 @@ cat > "$notes" <<'NOTES'
 ### Downloads
 
 - **macOS 13+** — open `Bolo.dmg` and drag Bolo to Applications. The installer and Mac ZIP support Intel and Apple Silicon.
-- **Windows x86-64** — extract the Windows ZIP and run `Bolo.exe`. Keep the included files together. Requires the WebView2 Runtime.
-- **Linux** — extract the archive for your processor and launch `Bolo/Bolo`. Requires GTK 3, WebKitGTK 4.1 and a configured audio input.
+- **Windows x86-64** — open `Bolo-Setup-x86_64.exe` and click Install. Setup lists and installs any missing Microsoft Visual C++ and WebView2 runtimes.
+- **Ubuntu / Debian** — open the `.deb` for your processor (amd64 or arm64) in your package installer and click Install to install Bolo and its dependencies. The Linux tarballs and Windows ZIP are also available for portable use.
 
 NOTES
 if [[ $CHANNEL == beta ]]; then

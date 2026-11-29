@@ -2,7 +2,7 @@
 
 ## GitHub Actions
 
-The **Release Bolo** workflow publishes a universal macOS DMG and ZIP, a Windows x86-64 ZIP, and Linux x86-64 and ARM64 archives. It runs the native tests and packaged-app checks before publishing. Each platform retains its 3,000,000-byte unpacked app limit. The Mac installer also includes Finder artwork.
+The **Release Bolo** workflow publishes a universal macOS DMG and ZIP, a Windows x86-64 setup EXE and ZIP, and Linux amd64 and arm64 Debian packages and portable archives. It runs the native tests and packaged-app checks before publishing. Each platform retains its 3,000,000-byte unpacked app limit. The Mac installer also includes Finder artwork.
 
 **Stable releases.** Set the same version in `VERSION` and `Cargo.toml`, update `Cargo.lock`, and increment `BUILD_NUMBER`. Commit those changes with the source you want to ship. Push the matching tag from that commit.
 
@@ -26,7 +26,7 @@ You can also use **Actions → Release Bolo → Run workflow**. An existing tag 
 | `BOLO_NOTARY_KEY_ID` | API key ID |
 | `BOLO_NOTARY_ISSUER_ID` | Team API issuer ID |
 
-The first two secrets are required for stable releases. Use a Developer ID Application certificate and set all three notary secrets for Apple notarization. The workflow submits and staples both the app and the finished DMG. With signing credentials alone, it follows Bolo’s certificate-signed, unnotarized packaging mode and discloses that status in the release notes. The Windows ZIP contains the unsigned Windows build.
+The first two secrets are required for stable releases. Use a Developer ID Application certificate and set all three notary secrets for Apple notarization. The workflow submits and staples both the app and the finished DMG. With signing credentials alone, it follows Bolo’s certificate-signed, unnotarized packaging mode and discloses that status in the release notes. The Bolo Windows setup EXE and application are unsigned. Setup verifies the Microsoft signatures on runtime downloads.
 
 GitHub publishes the draft once all expected files and SHA-256 checksums are present. A failed upload can be retried from the original run. A retry checks the tag’s commit and leaves an already-published release intact. Stable releases include generated notes, the Mac verification report and the promo video. Users can verify the downloads with the attached `SHA256SUMS-*.txt`.
 

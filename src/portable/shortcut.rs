@@ -119,6 +119,10 @@ impl Registration {
     }
     pub fn set(&mut self, spec: Shortcut) -> Result<(), String> {
         spec.validate()?;
+        if spec == Shortcut::Unassigned {
+            self.clear();
+            return Ok(());
+        }
         if self.current == Some(spec) {
             #[cfg(target_os = "linux")]
             if self.portal.is_some() && !self.bound.get() {
@@ -161,7 +165,9 @@ impl Registration {
                     .map_err(|e| format!("Could not register this shortcut: {e}"))?;
                 Some(key)
             }
-            Shortcut::Taps { .. } if native::can_observe_keys() => None,
+            Shortcut::Taps { .. } | Shortcut::Modifiers { .. } if native::can_observe_keys() => {
+                None
+            }
             _ => return Err("This desktop requires a shortcut with a regular key.".into()),
         };
         self.clear();

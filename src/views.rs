@@ -4,8 +4,10 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 #[cfg(target_os = "macos")]
 use bolo::platform::s;
 use bolo::{
+    gestures::Modifier,
     history::Delivery,
     platform::{choice, pref, version},
+    shortcut::{self, Shortcut},
 };
 #[cfg(target_os = "macos")]
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
@@ -117,23 +119,30 @@ fn toggle(label: &str, key: &str, on: bool) -> String {
         "<button class='switch' role='switch' aria-label='{label}' aria-checked='{on}' data-action='{key}'><i></i></button>"
     )
 }
-fn caps(m: &Model) -> String {
-    format!(
-        "<span class='caps'>{}</span>",
-        m.key
+fn side_cap(key: Modifier) -> String {
+    let (side, label) = shortcut::side_label(key);
+    if side.is_empty() {
+        format!("<kbd>{label}</kbd>")
+    } else {
+        format!("<kbd><small>{side}</small>{label}</kbd>")
+    }
+}
+fn caps(key: Shortcut) -> String {
+    let keys = match key.pair() {
+        Some(pair) => pair.map(side_cap).join(""),
+        None => key
             .caps()
             .iter()
             .map(|t| format!("<kbd>{}</kbd>", esc(t)))
-            .collect::<String>()
+            .collect(),
+    };
+    format!(
+        "<span class='caps' aria-label='{}'>{keys}</span>",
+        esc(&key.label())
     )
 }
-fn mark() -> String {
-    format!(
-        "<span class='mark'>{}</span>",
-        [26, 50, 70, 44, 22]
-            .map(|h| format!("<i style='height:{h}%'></i>"))
-            .join("")
-    )
+fn mark() -> &'static str {
+    "<img class='mark' src='inkwave.svg' alt='' draggable='false'>"
 }
 fn tone(name: &'static str, class: &str) -> String {
     format!("<span class='{class}'>{}</span>", symbol(name))
@@ -153,11 +162,13 @@ fn instructions(m: &Model) -> String {
             "Hold Alt to speak. Release to transcribe.",
         )
         .into()
+    } else if m.key == Shortcut::Unassigned {
+        "Choose a dictation shortcut in Settings.".into()
     } else {
         format!("Press {} to start. Press it again to stop.", m.key.label())
     }
 }
-fn connection(m: &Model) -> String {
+fn connection(m: &Model, setup: bool) -> String {
     let check = icon_button("Check sign-in again", "refresh", "arrow.clockwise", "quiet");
     let (title, detail, controls, icon) = match m.connection {
         Connection::Connected => (
@@ -189,6 +200,12 @@ fn connection(m: &Model) -> String {
             "Install Codex CLI to sign in, then check again.",
             button("Install Codex", "docs", "") + &check,
             tone("exclamationmark.circle.fill", "bad"),
+        ),
+        Connection::Missing if setup => (
+            "ChatGPT account",
+            "Sign in through your browser.",
+            button("Sign in with ChatGPT", "sign-in", "primary"),
+            String::new(),
         ),
         Connection::Missing => (
             "Not signed in to ChatGPT",
@@ -345,8 +362,75 @@ fn permissions(m: &Model, setup: bool) -> String {
     }
     output
 }
-fn shortcuts(m: &Model) -> String {
+fn shortcut_recorder(m: &Model) -> String {
+    let assigned = m.key != Shortcut::Unassigned;
+    let value = if assigned {
+        caps(m.key)
+    } else {
+        "Add hotkey".into()
+    };
+    let label = if assigned {
+        format!("Record new hotkey, currently {}", m.key.label())
+    } else {
+        "Add hotkey".into()
+    };
+    let clear = if assigned {
+        "<button class='remove-key' data-action='clear-shortcut' aria-label='Remove hotkey' title='Remove hotkey'>×</button>"
+    } else {
+        ""
+    };
+    let popup = if m.recording_key {
+        let mut keys = m.first_tap.map(side_cap).unwrap_or_default();
+        for label in shortcut::modifier_labels(m.capture_mods) {
+            keys += &format!("<kbd>{label}</kbd>");
+        }
+        #[cfg(target_os = "macos")]
+        if m.capture_mods & shortcut::FN_FLAG as u32 != 0 {
+            keys += &side_cap(Modifier::Function);
+        }
+        let empty = if keys.is_empty() {
+            "<span class='key-prompt'>Press your keys…</span>"
+        } else {
+            ""
+        };
+        #[cfg(target_os = "linux")]
+        let needs_regular_key = !bolo::native::can_observe_keys();
+        #[cfg(not(target_os = "linux"))]
+        let needs_regular_key = false;
+        let hint = if !m.key_error.is_empty() {
+            &m.key_error
+        } else if needs_regular_key {
+            "Hold a modifier and press a regular key."
+        } else {
+            "Hold a combination, or tap two modifiers in sequence."
+        };
+        format!("<div class='recorder-pop' role='dialog' aria-label='Record dictation hotkey' hidden>
+            <div class='key-stage'><div class='caps' aria-live='polite'>{keys}{empty}</div><p>{}</p></div>
+            <div class='recorder-foot'><span class='command-mark'>{}</span>Toggle dictation
+            <button data-action='end-capture'>Close <kbd>Esc</kbd></button></div></div>", esc(hint), mark())
+    } else {
+        String::new()
+    };
+    format!(
+        "<div class='recorder'><button class='key-field' data-action='capture' aria-label='{}' aria-haspopup='dialog' aria-expanded='false' data-tip='Record new hotkey'>{value}</button>{clear}{popup}</div>",
+        esc(&label)
+    )
+}
+fn preset(action: &str, text: &str, label: &str, key: Shortcut) -> String {
+    format!(
+        "<button class='preset' data-action='{action}' aria-label='{}' title='{}'>{text}{}</button>",
+        esc(label),
+        esc(label),
+        caps(key)
+    )
+}
+fn shortcuts(m: &Model, setup: bool) -> String {
     let mut rows = row(
+        "Toggle dictation",
+        "Press once to start and again to stop.",
+        &shortcut_recorder(m),
+    );
+    let hold = row(
         "Push to talk",
         os_text(
             "Hold either Option key to speak. Release to transcribe.",
@@ -355,38 +439,49 @@ fn shortcuts(m: &Model) -> String {
         &toggle("Push to talk", "pushToTalkEnabled", m.hold_enabled()),
     );
     #[cfg(target_os = "linux")]
-    if bolo::native::wayland() {
-        rows = row(
+    let hold = if bolo::native::wayland() {
+        row(
             "Push to talk",
-            "This desktop reserves single modifier keys. Use the toggle shortcut to start and stop recording.",
+            "This desktop reserves single modifier keys. Use the toggle shortcut to record.",
             "",
+        )
+    } else {
+        hold
+    };
+    rows += &hold;
+    let mut choices = preset(
+        "command-space",
+        "",
+        os_text("Command–Space", "Super–Space"),
+        Shortcut::COMMAND_SPACE,
+    );
+    #[cfg(target_os = "macos")]
+    {
+        choices += &preset(
+            "right-command-twice",
+            "",
+            "Right Command twice",
+            Shortcut::double_tap(Modifier::RightCommand),
+        );
+        choices += &preset(
+            "mac-dictation-shortcut",
+            "Default",
+            "Default: Fn / Globe twice",
+            Shortcut::double_tap(Modifier::Function),
         );
     }
-    rows += &row("Toggle shortcut", "", &caps(m));
-    rows += &row(
-        "Change",
-        "Press a key combination, or tap two modifier keys in order. Left and right are saved separately.",
-        &button(
-            if m.recording_key {
-                "Press keys or tap twice. Esc cancels."
-            } else {
-                "Click to record"
-            },
-            if m.recording_key {
-                "end-capture"
-            } else {
-                "capture"
-            },
-            "",
-        ),
-    );
-    rows += &row(
-        "Presets",
-        "",
-        &(button(os_text("Command–Space", "Super–Space"), "command-space", "")
-            + &button("Default", "default-shortcut", "")),
-    );
-    rows += &match m.test {
+    #[cfg(not(target_os = "macos"))]
+    {
+        let default = Shortcut::default();
+        choices += &preset(
+            "default-shortcut",
+            "Default",
+            &format!("Default: {}", default.label()),
+            default,
+        );
+    }
+    let presets = row("Presets", "", &choices);
+    let test = match m.test {
         "Listening" => row(
             &format!("Press {}", m.key.label()),
             "Microphone off",
@@ -402,10 +497,26 @@ fn shortcuts(m: &Model) -> String {
             &m.key_error,
             &button("Done", "end-test", ""),
         ),
-        _ => row("Test shortcut", "", &button("Test", "test", "")),
+        _ if m.key == Shortcut::Unassigned => {
+            row("Test shortcut", "Add a hotkey to test it here.", "")
+        }
+        _ => row(
+            "Test shortcut",
+            "Check the shortcut with the microphone off.",
+            &button("Test", "test", ""),
+        ),
     };
-    let mut panel = group("", &rows);
-    if !m.key_error.is_empty() {
+    let mut panel = if setup {
+        rows += &test;
+        group("", &rows)
+            + &format!(
+                "<details class='disclosure presets'><summary>Shortcut presets</summary>{}</details>",
+                group("", &presets)
+            )
+    } else {
+        group("Dictation controls", &rows) + &group("Shortcut tools", &(test + &presets))
+    };
+    if !m.recording_key && !m.key_error.is_empty() {
         let controls = if m.key_error.contains("System Settings") {
             button("Keyboard settings", "key-settings", "")
         } else {
@@ -450,23 +561,25 @@ fn segmented(key: &str, default: &str, opts: &[(&str, &str)]) -> String {
     )
 }
 fn appearance() -> String {
-    let mut rows = row(
-        "Theme",
-        "",
-        &segmented(
-            "theme",
-            "system",
-            &[("system", "System"), ("light", "Light"), ("dark", "Dark")],
-        ),
-    );
+    let theme = choice("theme", "system");
+    let themes = [("system", "System"), ("light", "Light"), ("dark", "Dark")]
+        .map(|(value, label)| {
+            format!(
+                "<button class='theme-choice' data-action='theme:{value}' aria-pressed='{}'>
+            <span aria-hidden='true' class='theme-art {value}'><i></i><b></b></span>
+            <span>{label}</span></button>",
+                value == theme
+            )
+        })
+        .join("");
     let current = choice("accent", "system");
     let colors=ACCENTS.map(|(v,label,color)|format!("<button data-action='accent:{v}' class='swatch' style='background:{color}' title='{label}' aria-label='{label}' aria-pressed='{}'></button>",current==v)).join("");
-    rows += &row(
+    let accent = row(
         "Accent",
         "",
         &format!("<span class='swatches'>{colors}</span>"),
     );
-    rows += &row(
+    let position = row(
         "Bar position",
         "",
         &segmented(
@@ -475,11 +588,12 @@ fn appearance() -> String {
             &[("bottom", "Bottom"), ("top", "Top")],
         ),
     );
-    group("", &rows)
+    format!("<section class='section'><h2>Theme</h2><div class='themes'>{themes}</div></section>")
+        + &group("Color", &accent)
         + &group(
             "Recording bar",
             &format!(
-                "<div class='samples padded'>{}{}</div>",
+                "<div class='bar-preview' inert aria-hidden='true'>{}{}</div>{position}",
                 recording("0:12", false),
                 working("Transcribing", false, true)
             ),
@@ -501,13 +615,22 @@ fn preferences(m: &Model) -> String {
                 )
             },
         ),
-        ("Sound cues", "soundCues", pref("soundCues", false), ""),
-        ("Open at login", "login", matches!(m.login, 1 | 2), ""),
+        (
+            "Sound cues",
+            "soundCues",
+            pref("soundCues", false),
+            "Play a sound when recording starts and stops.",
+        ),
     ] {
         rows += &row(label, detail, &toggle(label, key, on))
     }
+    let mut startup = row(
+        "Open at login",
+        "Start Bolo when you sign in.",
+        &toggle("Open at login", "login", matches!(m.login, 1 | 2)),
+    );
     if !m.login_error.is_empty() || m.login == 2 {
-        rows += &row(
+        startup += &row(
             if m.login_error.is_empty() {
                 "Needs approval in Login Items"
             } else {
@@ -517,13 +640,19 @@ fn preferences(m: &Model) -> String {
             &button("Open Login Items", "login-items", ""),
         )
     }
-    group("", &rows)
+    group("Dictation", &rows) + &group("Startup", &startup)
 }
 fn privacy(m: &Model) -> String {
     let mut rows = String::new();
-    for (t, body, extra) in [
-        ("Audio", "Sent to ChatGPT for transcription.", ""),
+    for (icon, t, body, extra) in [
         (
+            "waveform",
+            "Audio",
+            "Sent to ChatGPT for transcription.",
+            "",
+        ),
+        (
+            "mic",
             "Recordings",
             os_text(
                 "Temporary files on this Mac.",
@@ -532,6 +661,7 @@ fn privacy(m: &Model) -> String {
             "Deleted after a successful transcription or Cancel. A failed recording is kept for Retry until you quit.",
         ),
         (
+            "doc.text",
             "Transcripts",
             os_text(
                 "Saved on this Mac. Delete any or all in History.",
@@ -540,23 +670,29 @@ fn privacy(m: &Model) -> String {
             "",
         ),
         (
+            "key",
             "Sign-in",
             "Shared with Codex CLI.",
             "Credentials stay in Codex CLI storage. This app makes no copy. To sign out, run “codex logout” in Terminal. This also signs out Codex CLI.",
         ),
     ] {
-        let d = if extra.is_empty() {
-            String::new()
+        let heading = format!(
+            "<span class='privacy-icon'>{}</span><span class='privacy-copy'><strong>{t}</strong><span>{body}</span></span>",
+            symbol(icon)
+        );
+        if extra.is_empty() {
+            rows += &format!(
+                "<div class='privacy-item'><div class='privacy-heading'>{heading}</div></div>"
+            );
         } else {
-            disclosure(&format!("{t} details"), extra)
-        };
-        rows += &format!(
-            "<div class='row'><strong style='width:92px;flex:none'>{t}</strong><div class='detail'>{body}{d}</div></div>"
-        )
+            rows += &format!(
+                "<details class='privacy-item'><summary class='privacy-heading'>{heading}</summary><p class='privacy-note'>{extra}</p></details>"
+            );
+        }
     }
     group("Your data", &rows)
         + &format!(
-            "<div>{}{}</div><div class='row'>{}<strong>Bolo</strong><span class='detail'>Version {}</span><div class='controls'>{}</div></div>",
+            "<div class='permission-info'>{}{}</div><div class='row'>{}<strong>Bolo</strong><span class='detail'>Version {}</span><div class='controls'>{}</div></div>",
             group("Permissions", &permissions(m, false)),
             disclosure("About these permissions", PERMISSIONS),
             mark(),
@@ -576,17 +712,9 @@ fn history(m: &Model) -> String {
     let Some(h) = &m.history else { return html };
     if h.entries().is_empty() {
         return html
-            + &group(
-                "",
-                &row(
-                    "No transcripts yet",
-                    &format!(
-                        "Dictate with {}. Each transcript is saved here, on this {}.",
-                        m.key.label(),
-                        os_text("Mac", "computer")
-                    ),
-                    "",
-                ),
+            + &format!(
+                "<div class='history-empty'><span>{}</span><h2>No transcripts yet</h2><p class='detail'>Your dictated text will appear here for you to copy or delete.</p></div>",
+                symbol("clock.arrow.circlepath")
             );
     }
     let mut last = String::new();
@@ -765,11 +893,14 @@ pub fn settings(m: &Model, page: usize) -> String {
             symbol(icon)
         );
     }
-    let intro = if page == 2 {
-        "Press it once to start dictation. Press it again to stop."
-    } else {
-        ""
-    };
+    let intro = [
+        "Your dictation setup at a glance.",
+        "Review and reuse your recent dictation.",
+        "Choose how you start and stop listening.",
+        "Personalize Bolo and the recording bar.",
+        "Control what happens during and after dictation.",
+        "Manage access and see where your data goes.",
+    ][page];
     let mut title = header(PAGES[page].0, intro);
     if page == 1 && m.history.as_ref().is_some_and(|h| !h.entries().is_empty()) {
         title = format!(
@@ -779,23 +910,32 @@ pub fn settings(m: &Model, page: usize) -> String {
     }
     let content = match page {
         1 => history(m),
-        2 => shortcuts(m),
+        2 => shortcuts(m, false),
         3 => appearance(),
         4 => preferences(m),
         5 => privacy(m),
         _ => {
-            let actions = caps(m) + &button("Change", "page:2", "quiet");
-            let rows = connection(m) + &permissions(m, false) + &row("Shortcut", "", &actions);
             let ins = instructions(m);
-            let foot = if m.ready() {
-                &ins
+            let title = if m.ready() {
+                "Ready to dictate"
             } else {
-                "Dictation works once the items marked here are fixed."
+                "Finish setting up Bolo"
+            };
+            let action = if m.ready() {
+                button("Change shortcut", "page:2", "")
+            } else {
+                button("Open setup", "setup", "")
             };
             format!(
-                "<div>{}<p class='footnote'>{}</p></div>{}",
-                group("", &rows),
-                esc(foot),
+                "<div class='home-summary'>{}<div><strong>{title}</strong><p class='detail'>{}</p></div>{action}</div>{}{}{}",
+                mark(),
+                if m.ready() {
+                    esc(&ins)
+                } else {
+                    "Check your account, microphone, and shortcut.".into()
+                },
+                group("Account", &connection(m, false)),
+                group("Access", &permissions(m, false)),
                 disclosure(
                     "How dictation works",
                     &format!(
@@ -885,13 +1025,10 @@ fn practice(m: &Model) -> String {
         })
 }
 pub fn setup(m: &Model, step: usize) -> String {
-    let ticks = (0..5)
-        .map(|i| format!("<i class='{}'></i>", if i == step { "active" } else { "" }))
-        .collect::<String>();
     let (title, sub, content) = match step {
         1 => (
-            "Allow access",
-            "The microphone is required. Accessibility is optional.".into(),
+            "Enable your microphone",
+            "Allow microphone access to dictate. Turn on automatic paste if you want text inserted for you.".into(),
             format!(
                 "<div>{}{}</div>",
                 group("", &permissions(m, true)),
@@ -899,13 +1036,13 @@ pub fn setup(m: &Model, step: usize) -> String {
             ),
         ),
         2 => (
-            "Choose a shortcut",
-            "Press it once to start dictation. Press it again to stop.".into(),
-            shortcuts(m),
+            "Choose your shortcut",
+            "Pick the keys you’ll use to start and stop dictation.".into(),
+            shortcuts(m, true),
         ),
         3 => (
-            "Try it",
-            "Say one sentence. The text stays in this window.".into(),
+            "Say a few words",
+            "Try a sentence out loud. Your transcript will appear here.".into(),
             practice(m),
         ),
         4 => {
@@ -1000,20 +1137,17 @@ pub fn setup(m: &Model, step: usize) -> String {
                 if m.ready() {
                     instructions(m)
                 } else {
-                    "Fix the items marked missing, or finish later in Settings.".into()
+                    "Review what’s missing below. You can come back to setup from Settings at any time.".into()
                 },
                 group("", &rows),
             )
         }
         _ => (
             "Dictate into any app",
-            "Press your shortcut, speak, and press it again.".into(),
+            "Connect your ChatGPT account to turn speech into text wherever you type.".into(),
             format!(
-                "<div class='samples'>{}{}{}</div><div>{}<p class='footnote'>Audio is sent to ChatGPT for transcription.</p>{}</div>",
-                caps(m),
-                symbol("arrow.right"),
-                recording("0:04", false),
-                group("", &connection(m)),
+                "<div>{}<p class='footnote'>Audio is sent to ChatGPT for transcription.</p>{}</div>",
+                group("", &connection(m, true)),
                 disclosure(
                     "Storage and account",
                     os_text(
@@ -1035,19 +1169,38 @@ pub fn setup(m: &Model, step: usize) -> String {
     } else if pending {
         "Skip for now"
     } else {
-        "Continue  →"
+        "Continue"
     };
+    let steps = STEPS.iter().enumerate().map(|(i, label)| {
+        let current = if i == step { " aria-current='step'" } else { "" };
+        format!("<li><button data-action='step:{i}' aria-label='Step {} of 5, {label}' title='{label}'{current}><span></span></button></li>", i + 1)
+    }).collect::<String>();
+    let back = if step > 0 {
+        button("Back", "back", "quiet")
+    } else {
+        String::new()
+    };
+    let next = button(next, "next", if pending { "skip" } else { "primary" });
     format!(
-        "<div class='setup'><header><span class='ticks'>{ticks}</span>{} of 5  {}</header><main><div class='page {}'>{}{content}</div></main><footer>{}{}</footer></div>",
-        step + 1,
+        "<div class='setup' data-step='{step}'>
+            <aside class='studio'>
+                <div class='studio-brand'>{}Bolo</div>
+                <div class='sculpture' aria-hidden='true'><canvas></canvas></div>
+                <nav class='journey' aria-label='Setup steps'>
+                    <div class='journey-caption'><span>{}</span><span>0{} / 05</span></div>
+                    <ol>{steps}</ol>
+                </nav>
+            </aside>
+            <div class='setup-panel'>
+                <main><div class='setup-content'>
+                    {}<div class='setup-fields'>{content}</div>
+                </div></main>
+                <footer>{back}{next}</footer>
+            </div>
+        </div>",
+        mark(),
         STEPS[step],
-        if step == 0 { "welcome" } else { "" },
+        step + 1,
         header(title, &sub),
-        if step > 0 {
-            button("Back", "back", "quiet")
-        } else {
-            "<span></span>".into()
-        },
-        button(next, "next", if pending { "" } else { "primary" })
     )
 }

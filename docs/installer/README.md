@@ -13,7 +13,7 @@ Layout, in Finder points with the origin at the top left:
 
 - Window 760 x 500; toolbar, sidebar and status bar hidden.
 - App icon center (210, 255) and Applications link center (550, 255); icon size 112, labels at the bottom.
-- WaveMark and "Bolo" wordmark centered at y 76; "Drag to Applications" at y 106–124.
+- Inkwave icon and "Bolo" wordmark centered at y 76; "Drag to Applications" at y 106–124.
 - Arrow from x 306 to 454 at y 255, 40 points clear of each icon.
 - Footnote "Then open Bolo from your Applications folder." at y 446.
 - Empty from y 190 to 430 apart from the arrow, for icons and labels.
@@ -28,4 +28,4 @@ swift docs/installer/render-background.swift resources/Fonts docs/installer
 tiffutil -cathidpicheck docs/installer/background.png docs/installer/background@2x.png -out docs/installer/background.tiff
 ```
 
-The WaveMark and arrow use original vector paths drawn by the renderer.
+The renderer uses the shared artwork in `resources/inkwave.svg`.

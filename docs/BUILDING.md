@@ -39,21 +39,25 @@ For end-to-end testing of microphone permission, Accessibility, and automatic pa
 
 ## Windows and Linux packages
 
-On Windows, run the following in PowerShell on your build machine.
+On x64 Windows, install NSIS 3 and run the following in PowerShell with the x64 MSVC toolchain.
 
 ```powershell
-python scripts/package-desktop.py
+python scripts/package-desktop.py --installer
 ```
 
-Extract the resulting `dist/Bolo-windows-*.zip` and launch `Bolo.exe`. Keep the files in the extracted directory together.
+Open `dist/Bolo-Setup-x86_64.exe` and click **Install**. Setup checks both runtime registrations before launching Bolo, verifies Microsoft’s signature on each downloaded installer, and adds a Start menu shortcut. Windows may ask for administrator approval for Visual C++. A network connection is required only for missing runtimes during setup. To repair missing runtimes later, rerun setup.
 
-On Linux, run the following on the distribution and architecture you want to target.
+For portable use, extract `dist/Bolo-windows-*.zip` and launch `Bolo.exe`. Keep the files in the extracted directory together.
+
+On Debian or Ubuntu, install `dpkg-dev` and run the following on the distribution and architecture you want to target.
 
 ```sh
-python3 scripts/package-desktop.py
+python3 scripts/package-desktop.py --installer
 ```
 
-Extract `dist/Bolo-linux-*.tar.gz` and run `./Bolo/Bolo`. The executable dynamically links the distribution’s libraries, including GTK 3, WebKitGTK 4.1, libcurl and ALSA. Build on the oldest distribution you intend to support. For a desktop menu entry, run the following from the extracted `Bolo` directory and ensure `~/.local/bin` is on your desktop session’s PATH.
+Open the generated `.deb` with your software installer or run `sudo apt install ./dist/Bolo-linux-*.deb` with the package matching your architecture. APT resolves required libraries and installs the menu entry and icon. Package installation may prompt for authentication. On other Linux distributions, install the runtime libraries using your distribution’s package manager.
+
+For portable use, extract `dist/Bolo-linux-*.tar.gz` and run `./Bolo/Bolo`. The executable dynamically links the distribution’s libraries, including GTK 3, WebKitGTK 4.1, libcurl and ALSA. Build on the oldest distribution you intend to support. For a desktop menu entry, run the following from the extracted `Bolo` directory and ensure `~/.local/bin` is on your desktop session’s PATH.
 
 ```sh
 install -Dm755 Bolo ~/.local/bin/Bolo

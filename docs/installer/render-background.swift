@@ -1,5 +1,5 @@
 // Renders the Bolo DMG window background: a standard Finder window, 760 x 500 points.
-// Light paper in the app's canvas color, the WaveMark and wordmark at the top, one instruction line,
+// Light paper in the app's canvas color, the Inkwave mark and wordmark at the top, one instruction line,
 // and an arrow between the app icon (210, 255) and the Applications link (550, 255).
 // Finder draws the icons and their labels; this image leaves that area empty.
 // All text is the app's bundled FT Regola Neue display face; no system font is rasterized.
@@ -36,7 +36,7 @@ func color(_ hex: UInt32, alpha: CGFloat = 1) -> NSColor {
             blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
 }
 
-// AppPalette light roles: canvas #F4F4F3, ink #1C1C1E (graphite of the app icon).
+// AppPalette light roles: canvas #F4F4F3, ink #1C1C1E.
 let paperTop = color(0xF6F6F5)
 let paperBottom = color(0xEFEFEE)
 let ink = color(0x1C1C1E)
@@ -54,26 +54,17 @@ func centered(_ text: NSAttributedString, centerX: CGFloat, top: CGFloat) {
     text.draw(at: NSPoint(x: centerX - size.width / 2, y: top))
 }
 
-/// Five rounded bars, the WaveMark proportions used by the app icon (0.26, 0.5, 0.7, 0.44, 0.22).
-func drawWaveMark(in rect: NSRect) {
-    let heights: [CGFloat] = [0.26, 0.5, 0.7, 0.44, 0.22]
-    let barWidth = rect.width * 0.12
-    let gap = (rect.width - barWidth * 5) / 4
-    var x = rect.minX
-    ink.setFill()
-    for height in heights {
-        let barHeight = rect.height * height / 0.7
-        let bar = NSRect(x: x, y: rect.midY - barHeight / 2, width: barWidth, height: barHeight)
-        NSBezierPath(roundedRect: bar, xRadius: barWidth / 2, yRadius: barWidth / 2).fill()
-        x += barWidth + gap
-    }
+let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+guard let icon = NSImage(contentsOf: root.appendingPathComponent("resources/inkwave.svg")) else {
+    fatalError("Cannot load the Inkwave artwork")
 }
 
 func drawBackground() {
     let bounds = NSRect(origin: .zero, size: canvas)
     NSGradient(starting: paperTop, ending: paperBottom)?.draw(in: bounds, angle: 90)
 
-    // Header: WaveMark and wordmark as one centered group.
+    // Header: Inkwave mark and wordmark as one centered group.
     let wordmark = NSAttributedString(string: "Bolo", attributes: [
         .font: wordmarkFont, .foregroundColor: ink, .kern: -0.4,
     ])
@@ -83,8 +74,9 @@ func drawBackground() {
     let groupWidth = markSize.width + spacing + wordmarkSize.width
     let groupLeft = canvas.width / 2 - groupWidth / 2
     let headerMidY: CGFloat = 76
-    drawWaveMark(in: NSRect(x: groupLeft, y: headerMidY - markSize.height / 2,
-                            width: markSize.width, height: markSize.height))
+    icon.draw(in: NSRect(x: groupLeft, y: headerMidY - markSize.height / 2,
+                         width: markSize.width, height: markSize.height),
+              from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     let capCenterOffset = wordmarkFont.ascender - wordmarkFont.capHeight / 2
     wordmark.draw(at: NSPoint(x: groupLeft + markSize.width + spacing, y: headerMidY - capCenterOffset))
 

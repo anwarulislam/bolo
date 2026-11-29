@@ -74,6 +74,8 @@ pub enum Modifier {
     RightShift = 60,
     RightOption = 61,
     RightControl = 62,
+    #[cfg(target_os = "macos")]
+    Function = 63,
 }
 
 #[derive(Default, Clone, Copy, PartialEq, Eq, Debug)]
@@ -84,6 +86,34 @@ pub enum ModifiersDown {
     Chord,
 }
 
+/// Recognize a simultaneous chord on release. A non-modifier key or a change
+/// from one chord to another without a full release invalidates the gesture.
+#[derive(Default)]
+pub struct ModifierChord {
+    held: u32,
+    peak: u32,
+    interrupted: bool,
+    input_count: u32,
+}
+impl ModifierChord {
+    pub fn interrupt(&mut self) {
+        self.interrupted = true;
+    }
+    pub fn update(&mut self, held: u32, count: u32) -> Option<u32> {
+        if self.held == 0 {
+            self.peak = held;
+            self.interrupted = false;
+        } else if count != self.input_count
+            || (held & !self.held != 0 && (self.held != self.peak || self.held & !held != 0))
+        {
+            self.interrupted = true;
+        }
+        self.input_count = count;
+        self.peak |= held;
+        self.held = held;
+        (held == 0 && self.peak.count_ones() >= 2 && !self.interrupted).then_some(self.peak)
+    }
+}
 #[derive(Default)]
 pub struct ModifierTaps {
     down: ModifiersDown,
@@ -93,6 +123,11 @@ pub struct ModifierTaps {
 }
 
 impl ModifierTaps {
+    pub fn pending(&self, now: Duration, interval: Duration) -> Option<Modifier> {
+        self.previous
+            .filter(|(_, released)| now.saturating_sub(*released) <= interval)
+            .map(|(key, _)| key)
+    }
     pub fn new(down: ModifiersDown) -> Self {
         Self {
             down,
@@ -155,6 +190,24 @@ mod tests {
 
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
+    #[test]
+    fn modifier_chord_requires_one_uninterrupted_combination() {
+        let detect = |events: &[(u32, u32)]| {
+            let mut chord = ModifierChord::default();
+            events
+                .iter()
+                .filter_map(|&(held, count)| chord.update(held, count))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            detect(&[(1, 0), (3, 0), (7, 0), (5, 0), (4, 0), (0, 0), (0, 0)]),
+            [7]
+        );
+        assert!(detect(&[(1, 0), (3, 0), (3, 1), (0, 1)]).is_empty());
+        assert!(detect(&[(1, 0), (3, 0), (2, 0), (6, 0), (0, 0)]).is_empty());
+        assert!(detect(&[(1, 0), (0, 0), (1, 0), (0, 0)]).is_empty());
+        assert!(detect(&[(1, 0), (2, 0), (0, 0)]).is_empty());
+    }
     #[test]
     fn option_hold_requires_release_and_an_uninterrupted_quarter_second() {
         let mut gesture = OptionHold::default();

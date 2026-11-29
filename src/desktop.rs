@@ -10,7 +10,7 @@ use bolo::{
     shortcut::{self, Shortcut},
 };
 use objc2::{
-    MainThreadMarker, MainThreadOnly, define_class, msg_send,
+    AnyThread, MainThreadMarker, MainThreadOnly, define_class, msg_send,
     rc::Retained,
     runtime::{AnyObject, ProtocolObject},
     sel,
@@ -155,6 +155,7 @@ struct Desktop {
     app: Retained<NSApplication>,
     model: Model,
     status: Retained<NSStatusItem>,
+    idle_icon: Retained<NSImage>,
     settings: Option<Surface>,
     setup: Option<Surface>,
     overlay: Option<Surface>,
@@ -286,11 +287,14 @@ impl Desktop {
             "cancel-auth" => m.cancel_auth(),
             "capture" => m.capture_key(),
             "end-capture" => m.end_capture(),
-            "default-shortcut" if !m.phase.busy() => m.save_key(Shortcut::default()),
-            "command-space" if !m.phase.busy() => m.save_key(Shortcut::Chord {
-                code: 49,
-                modifiers: shortcut::CMD,
-            }),
+            "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
+            "right-command-twice" if !m.phase.busy() => {
+                m.save_key(Shortcut::double_tap(bolo::gestures::Modifier::RightCommand))
+            }
+            "mac-dictation-shortcut" if !m.phase.busy() => {
+                m.save_key(Shortcut::double_tap(bolo::gestures::Modifier::Function))
+            }
+            "command-space" if !m.phase.busy() => m.save_key(Shortcut::COMMAND_SPACE),
             "test" if !m.phase.busy() => {
                 m.end_capture();
                 m.test = if m.key_error.is_empty() {
@@ -463,7 +467,7 @@ impl Desktop {
         }
         self.model.tick(
             Duration::from_secs_f64(NSProcessInfo::processInfo().systemUptime()),
-            self.modifier_monitor.is_none(),
+            self.modifier_monitor.is_none() && !self.model.recording_key,
         );
         CAPTURE.set(self.model.recording_key);
         if WAIT_QUIT.get() && !self.model.lease() {
@@ -501,7 +505,7 @@ impl Desktop {
         }
     }
     fn update_modifier_monitor(&mut self) {
-        let monitor = self.model.key.pair().is_some()
+        let monitor = self.model.key.uses_modifier_events()
             && !self.model.recording_key
             && (self.model.ax || unsafe { CGPreflightListenEventAccess() });
         if monitor && self.modifier_monitor.is_none() {
@@ -633,7 +637,7 @@ impl Desktop {
                 .fold(0, |n, (_, v)| n | v);
                 toggle.setKeyEquivalentModifierMask(NSEventModifierFlags(mask));
             }
-        } else {
+        } else if m.key.uses_modifier_events() {
             toggle.setTitle(&s(&format!("{start}  ({})", m.key.caps().join(""))))
         }
         if matches!(
@@ -666,19 +670,23 @@ impl Desktop {
         self.status.setMenu(Some(&menu));
         if let Some(button) = self.status.button(self.mtm) {
             let (symbol, desc) = match m.phase {
-                Phase::Recording => ("mic.fill", "Bolo, listening"),
+                Phase::Recording => (Some("mic.fill"), "Bolo, listening"),
                 Phase::Preparing | Phase::Transcribing | Phase::Pasting => {
-                    ("mic.circle", "Bolo, working")
+                    (Some("mic.circle"), "Bolo, working")
                 }
-                Phase::Failed => ("mic.slash", "Bolo, needs attention"),
-                _ => ("mic", "Bolo"),
+                Phase::Failed => (Some("mic.slash"), "Bolo, needs attention"),
+                _ => (None, "Bolo"),
             };
-            if let Some(icon) = NSImage::imageWithSystemSymbolName_accessibilityDescription(
-                &s(symbol),
-                Some(&s(desc)),
-            ) {
+            if let Some(icon) = symbol.and_then(|name| {
+                NSImage::imageWithSystemSymbolName_accessibilityDescription(
+                    &s(name),
+                    Some(&s(desc)),
+                )
+            }) {
                 icon.setTemplate(true);
                 button.setImage(Some(&icon));
+            } else {
+                button.setImage(Some(&self.idle_icon));
             }
             button.setToolTip(Some(&s(desc)));
         }
@@ -768,6 +776,14 @@ pub fn run(launch: Launch, mtm: MainThreadMarker) {
         center.addObserver_selector_name_object(&delegate, sel!(showSetup:), Some(&s(SETUP)), None);
     }
     let status = NSStatusBar::systemStatusBar().statusItemWithLength(-2.);
+    let idle_icon = NSImage::initWithData(
+        NSImage::alloc(),
+        &NSData::with_bytes(include_bytes!("../packaging/menu-template.png")),
+    )
+    .expect("bundled Inkwave template");
+    idle_icon.setSize(NSSize::new(18., 18.));
+    idle_icon.setTemplate(true);
+    idle_icon.setAccessibilityDescription(Some(&s("Bolo")));
     let now = Instant::now();
     APP.with_borrow_mut(|state| {
         *state = Some(Desktop {
@@ -776,6 +792,7 @@ pub fn run(launch: Launch, mtm: MainThreadMarker) {
             app: app.clone(),
             model: Model::new(),
             status,
+            idle_icon,
             settings: None,
             setup: None,
             overlay: None,
@@ -798,6 +815,13 @@ pub fn run(launch: Launch, mtm: MainThreadMarker) {
                 if e.r#type() == NSEventType::FlagsChanged {
                     queue_modifiers(e);
                 } else if CAPTURE.get() {
+                    let mods = shortcut::carbon_mods(e.modifierFlags().0 as u64);
+                    // Let the webview navigate to and activate the recorder's Close button.
+                    if (e.keyCode() == 48 && mods & !shortcut::SHIFT == 0)
+                        || (matches!(e.keyCode(), 36 | 49) && mods == 0)
+                    {
+                        return event.as_ptr();
+                    }
                     if !e.isARepeat() {
                         queue(Event::Chord(e.keyCode().into(), e.modifierFlags().0 as u64))
                     }
@@ -819,7 +843,8 @@ pub fn run(launch: Launch, mtm: MainThreadMarker) {
                         app.tick();
                         // Poll quickly only when modifier transitions or panel fades need it.
                         let fast = app.model.recording_key
-                            || (app.model.key.pair().is_some() && app.modifier_monitor.is_none())
+                            || (app.model.key.uses_modifier_events()
+                                && app.modifier_monitor.is_none())
                             || app.overlay.as_ref().is_some_and(Surface::animating);
                         if !fast {
                             timer

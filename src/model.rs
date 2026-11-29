@@ -2,7 +2,7 @@
 use bolo::platform::s;
 use bolo::{
     auth::{self, Cancel, Credentials},
-    gestures::{HoldAction, ModifierTaps, OptionHold},
+    gestures::{HoldAction, Modifier, ModifierChord, ModifierTaps, OptionHold},
     history::{History, HistoryEntry},
     paste::{self, Session},
     platform::{self, AudioFile, Recording, pref},
@@ -80,6 +80,9 @@ pub struct Model {
     pub recording_key: bool,
     pub test: &'static str,
     reg: Registration,
+    modifier_chord: ModifierChord,
+    pub capture_mods: u32,
+    pub first_tap: Option<Modifier>,
     taps: ModifierTaps,
     hold: OptionHold,
     hold_owner: Option<u64>,
@@ -99,6 +102,16 @@ pub struct Model {
     auth_cancel: Cancel,
     tx: mpsc::Sender<Response>,
     rx: mpsc::Receiver<Response>,
+}
+fn double_click_interval() -> Duration {
+    #[cfg(target_os = "macos")]
+    {
+        Duration::from_secs_f64(NSEvent::doubleClickInterval())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        bolo::native::double_click_interval()
+    }
 }
 impl Model {
     pub fn new() -> Self {
@@ -136,6 +149,9 @@ impl Model {
             recording_key: false,
             test: "",
             reg,
+            modifier_chord: Default::default(),
+            capture_mods: 0,
+            first_tap: None,
             taps: Default::default(),
             hold: Default::default(),
             hold_owner: None,
@@ -540,14 +556,22 @@ impl Model {
                 self.test = "";
                 self.reset_gestures()
             }
-            Err(e) => self.key_error = e,
+            Err(e) => self.reject_capture_key(e),
         }
         self.dirty = true
+    }
+    pub fn reject_capture_key(&mut self, error: String) {
+        self.modifier_chord.interrupt();
+        self.taps = Default::default();
+        self.first_tap = None;
+        self.key_error = error;
+        self.dirty = true;
     }
     pub fn capture_key(&mut self) {
         if !self.phase.busy() {
             self.test = "";
             self.reg.clear();
+            self.key_error.clear();
             self.recording_key = true;
             self.reset_gestures();
             self.dirty = true;
@@ -563,6 +587,9 @@ impl Model {
     }
     pub fn reset_gestures(&mut self) {
         self.hold = Default::default();
+        self.modifier_chord = Default::default();
+        self.capture_mods = 0;
+        self.first_tap = None;
         self.taps = ModifierTaps::new(shortcut::modifiers_down(shortcut::sample().0, None));
     }
     fn press(&mut self) {
@@ -577,7 +604,21 @@ impl Model {
         }
     }
     pub fn modifier_event(&mut self, flags: u64, key: Option<u16>, count: u32, now: Duration) {
-        if !self.recording_key && self.reg.current.and_then(Shortcut::pair).is_none() {
+        if !self.recording_key && !self.reg.current.is_some_and(Shortcut::uses_modifier_events) {
+            return;
+        }
+        let mods = shortcut::carbon_mods(flags);
+        if let Some(mask) = self.modifier_chord.update(mods, count) {
+            let chord = Shortcut::Modifiers { mask };
+            self.taps = Default::default();
+            if self.recording_key {
+                self.save_key(chord);
+            } else if self.key == chord {
+                self.press()
+            }
+            return;
+        }
+        if !self.recording_key && self.key.pair().is_none() {
             return;
         }
         let down = shortcut::modifiers_down(flags, key);
@@ -586,10 +627,7 @@ impl Model {
         } else {
             self.key.pair()
         };
-        #[cfg(target_os = "macos")]
-        let interval = Duration::from_secs_f64(NSEvent::doubleClickInterval());
-        #[cfg(not(target_os = "macos"))]
-        let interval = bolo::native::double_click_interval();
+        let interval = double_click_interval();
         if let Some([a, b]) = self.taps.update(down, now, count, interval, expected) {
             if self.recording_key {
                 self.save_key(Shortcut::Taps {
@@ -600,6 +638,16 @@ impl Model {
                 })
             } else {
                 self.press()
+            }
+        }
+        if self.recording_key {
+            let first = self.taps.pending(now, interval);
+            #[cfg(target_os = "macos")]
+            let mods = mods | (flags & shortcut::FN_FLAG) as u32;
+            if self.capture_mods != mods || self.first_tap != first {
+                self.capture_mods = mods;
+                self.first_tap = first;
+                self.dirty = true;
             }
         }
     }
@@ -657,6 +705,13 @@ impl Model {
         let (flags, count, since) = shortcut::sample();
         if sample_modifier_taps {
             self.modifier_event(flags, None, count, uptime);
+        }
+        if self.recording_key
+            && self.first_tap.is_some()
+            && self.taps.pending(uptime, double_click_interval()).is_none()
+        {
+            self.first_tap = None;
+            self.dirty = true;
         }
         if self.reg.take_press() {
             self.press()
