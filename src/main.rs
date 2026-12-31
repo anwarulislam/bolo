@@ -7,7 +7,8 @@ mod views;
 mod windows;
 use bolo::{
     auth::{self, Cancel, Credentials},
-    platform, service,
+    platform,
+    service::{self, Recognizer, Transcript},
 };
 use desktop::Launch;
 #[cfg(target_os = "macos")]
@@ -52,8 +53,11 @@ fn run() -> ExitCode {
                 return 2.into();
             };
             if flag == "--transcribe" {
-                return match service::transcribe(&path, &Cancel::default()) {
-                    Ok(text) => {
+                return match service::transcribe(&path, Recognizer::current(), &Cancel::default()) {
+                    Ok(Transcript { text, incomplete }) => {
+                        if incomplete {
+                            eprintln!("Some speech was not recognized.");
+                        }
                         println!("{text}");
                         ExitCode::SUCCESS
                     }

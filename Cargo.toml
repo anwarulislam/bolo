@@ -7,9 +7,12 @@ license = "MIT"
 
 [dependencies]
 base64 = "0.22"
+miniz_oxide = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 tempfile = "3"
+tinyasr = { path = "vendor/tinyasr" }
 uuid = { version = "1", features = ["serde", "v4"] }
 
 [target.'cfg(not(windows))'.dependencies]
@@ -43,7 +46,7 @@ url = "2"
 
 [target.'cfg(windows)'.dependencies]
 curl = { version = "0.4", default-features = false, features = ["ssl"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Media_Audio", "Win32_System_Threading", "Win32_System_Diagnostics_Debug"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_Media_Audio", "Win32_System_Threading", "Win32_System_Diagnostics_Debug"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
@@ -59,6 +62,21 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Build scripts are not shipped, and stripping them can fail on macOS.
+[profile.release.build-override]
+strip = false
+# Speech recognition needs the speed. scripts/release_build.py lowers this on x86-64 to save space.
+[profile.release.package.tinyasr]
+opt-level = 3
+
+# Without optimization a debug build needs minutes for a short recording.
+[profile.dev.package.tinyasr]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.sha2]
+opt-level = 3
 
 [[bin]]
 name = "Bolo"

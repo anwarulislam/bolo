@@ -35,15 +35,11 @@ except (subprocess.SubprocessError, ValueError) as error:
 PYTHON
 }
 export MACOSX_DEPLOYMENT_TARGET=13.0
-target_dir="${CARGO_TARGET_DIR:-$project_dir/target}"
 if $universal; then
-  cargo build --release --locked --target aarch64-apple-darwin
-  cargo build --release --locked --target x86_64-apple-darwin
-  binary_dir="$target_dir/aarch64-apple-darwin/release"
-  intel_binary_dir="$target_dir/x86_64-apple-darwin/release"
+  binary=$(python3 scripts/release_build.py aarch64-apple-darwin)
+  intel_binary=$(python3 scripts/release_build.py x86_64-apple-darwin)
 else
-  cargo build --release --locked
-  binary_dir="$target_dir/release"
+  binary=$(python3 scripts/release_build.py)
 fi
 mkdir -p "$project_dir/.build"
 build_staging_dir=$(mktemp -d "$project_dir/.build/bolo-bundle.XXXXXX")
@@ -51,12 +47,12 @@ trap 'rm -rf "$build_staging_dir"' EXIT
 app_dir="$build_staging_dir/Bolo.app"
 mkdir -p "$app_dir/Contents/MacOS" "$app_dir/Contents/Resources"
 if $universal; then
-  lipo -create "$binary_dir/Bolo" "$intel_binary_dir/Bolo" -output "$app_dir/Contents/MacOS/Bolo"
+  lipo -create "$binary" "$intel_binary" -output "$app_dir/Contents/MacOS/Bolo"
   architectures=$(lipo -archs "$app_dir/Contents/MacOS/Bolo")
   [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]] \
     || { echo "The universal app is missing an architecture." >&2; exit 1; }
 else
-  cp "$binary_dir/Bolo" "$app_dir/Contents/MacOS/Bolo"
+  cp "$binary" "$app_dir/Contents/MacOS/Bolo"
 fi
 ditto "$project_dir/resources" "$app_dir/Contents/Resources"
 cp "$project_dir/packaging/AppIcon.icns" "$app_dir/Contents/Resources/"
@@ -76,7 +72,7 @@ cat > "$app_dir/Contents/Info.plist" <<'PLIST'
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSPrincipalClass</key><string>NSApplication</string>
-<key>NSMicrophoneUsageDescription</key><string>Record your voice when you start dictation. Audio is sent to ChatGPT to convert speech to text.</string>
+<key>NSMicrophoneUsageDescription</key><string>Record your voice when you start dictation. Speech becomes text on this Mac, or with ChatGPT if you choose it.</string>
 </dict></plist>
 PLIST
 /usr/libexec/PlistBuddy -c "Set CFBundleShortVersionString $app_version" "$app_dir/Contents/Info.plist"

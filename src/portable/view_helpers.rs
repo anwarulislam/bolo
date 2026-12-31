@@ -38,6 +38,8 @@ pub fn symbol(name: &str) -> String {
         "doc.on.clipboard" => "M8 5H5v16h14V5h-3m-7-2h6v4H9z",
         "doc.on.doc" => "M8 8h12v13H8zM5 16H3V3h12v2",
         "trash" => "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 9v8m4-8v8",
+        "cpu" => "M7 7h10v10H7zM10 3v4m4-4v4m-4 10v4m4-4v4M3 10h4m-4 4h4m10-4h4m-4 4h4",
+        "arrow.down.circle" => "M12 3a9 9 0 1 0 .1 0M12 7v9m-4-4 4 4 4-4",
         "xmark" => "M6 6l12 12M18 6 6 18",
         "waveform.slash" => "M2 12h3l2-5 4 11 3-8 2 2h6M3 3l18 18",
         "stop.fill" => "M6 6h12v12H6z",

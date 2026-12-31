@@ -3,6 +3,14 @@
 The [MIT license](LICENSE) applies to Bolo's original source code.
 Third-party assets retain their original terms. The license does not grant rights to third-party trademarks or media.
 
+## Speech recognition
+
+- **TinyASR engine:** [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr), Apache-2.0. Bolo includes a modified copy in [`vendor/tinyasr`](vendor/tinyasr/VENDORED.md).
+- **TinyASR models:** [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR), Apache-2.0. Not included. Bolo downloads the ones you select.
+- **Silero VAD:** [snakers4/silero-vad](https://github.com/snakers4/silero-vad), MIT. Downloaded with the first model from the same repository.
+
+The license texts for code in the app are in [`resources/Notices.txt`](resources/Notices.txt).
+
 ## Promo video
 
 The promo is a staged demonstration with synthetic speech. It is not an accuracy benchmark.
@@ -18,5 +26,5 @@ The published MP4 is a showcase asset, not a collection of reusable stock media.
 
 ## Names
 
-Bolo is an independent project. It is not an official OpenAI, ChatGPT or T3 Code application.
+Bolo is an independent project. It is not an official OpenAI, ChatGPT, Telegram or T3 Code application.
 ChatGPT and OpenAI are trademarks of OpenAI. Other names belong to their respective owners.

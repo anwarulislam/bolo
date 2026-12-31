@@ -1,6 +1,8 @@
 pub mod auth;
 pub mod gestures;
 pub mod history;
+pub mod local;
+pub mod models;
 #[cfg_attr(not(target_os = "macos"), path = "portable/paste.rs")]
 pub mod paste;
 #[cfg_attr(not(target_os = "macos"), path = "portable/platform.rs")]

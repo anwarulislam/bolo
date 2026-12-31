@@ -54,7 +54,7 @@ def debian_package(stage, output, arch, version):
         maintainer = "Bolo maintainers <anwarulislam@users.noreply.github.com>"
         (work / "debian/control").write_text(
             f"Source: bolo\nMaintainer: {maintainer}\n\nPackage: bolo\nArchitecture: any\n"
-            "Description: Desktop dictation with ChatGPT\n"
+            "Description: Desktop dictation into any app\n"
         )
         (root / "DEBIAN").mkdir(mode=0o755)
         deps = subprocess.check_output(
@@ -70,7 +70,7 @@ def debian_package(stage, output, arch, version):
             f"Package: bolo\nVersion: {version}\nArchitecture: {arch}\n"
             f"Maintainer: {maintainer}\nSection: utils\nPriority: optional\n"
             f"Depends: {linked}, libayatana-appindicator3-1, xdg-utils\n"
-            "Description: Desktop dictation using your ChatGPT sign-in\n"
+            "Description: Desktop dictation with local speech models or ChatGPT\n"
         )
         (root / "DEBIAN/control").chmod(0o644)
         root.chmod(0o755)

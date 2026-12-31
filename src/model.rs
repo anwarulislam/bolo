@@ -4,9 +4,11 @@ use bolo::{
     auth::{self, Cancel, Credentials},
     gestures::{HoldAction, Modifier, ModifierChord, ModifierTaps, OptionHold},
     history::{History, HistoryEntry},
+    local,
+    models::{Hub, PACKS, Pack, Problem, Progress, Selection},
     paste::{self, Session},
-    platform::{self, AudioFile, Recording, pref},
-    service::{self, Failure},
+    platform::{self, AudioFile, Recording, choice, pref, set_choice},
+    service::{self, Engine, Failure, Recognizer, Transcript},
     shortcut::{self, Pair, Registration, Shortcut},
 };
 #[cfg(target_os = "macos")]
@@ -15,7 +17,7 @@ use objc2_app_kit::{NSEvent, NSSound};
 use objc2_service_management::SMAppService;
 use std::{
     path::PathBuf,
-    sync::{atomic::Ordering, mpsc},
+    sync::{Arc, atomic::Ordering, mpsc},
     time::{Duration, Instant},
 };
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -51,8 +53,17 @@ impl Connection {
     }
 }
 enum Response {
-    Text(u64, Result<String, Failure>),
+    Text(u64, Result<Transcript, Failure>),
     Auth(u64, Result<(), String>),
+    Model(&'static Pack, Result<(), Problem>),
+}
+/// A model on its way from Hugging Face. There is one at a time.
+pub struct Download {
+    pub pack: &'static Pack,
+    /// The language to use when it is ready.
+    lang: &'static str,
+    pub progress: Arc<Progress>,
+    cancel: Cancel,
 }
 pub struct Model {
     pub phase: Phase,
@@ -68,6 +79,13 @@ pub struct Model {
     pub practice: bool,
     pub practice_page: bool,
     pub preview: Option<String>,
+    pub engine: Engine,
+    pub selection: Option<Selection>,
+    /// The packs on this computer, in the order of [`PACKS`].
+    pub installed: Vec<bool>,
+    pub download: Option<Download>,
+    pub model_error: String,
+    pub locale: String,
     pub connection: Connection,
     pub cli: bool,
     pub mic: &'static str,
@@ -103,6 +121,8 @@ pub struct Model {
     tx: mpsc::Sender<Response>,
     rx: mpsc::Receiver<Response>,
 }
+const MISSED: &str =
+    "Some speech was not recognized. Check the text, or change the model and select Retry.";
 fn double_click_interval() -> Duration {
     #[cfg(target_os = "macos")]
     {
@@ -116,6 +136,15 @@ fn double_click_interval() -> Duration {
 impl Model {
     pub fn new() -> Self {
         let mut model = Self::idle(Registration::install(), Shortcut::load());
+        if choice("engine", "").is_empty() {
+            // Finishing setup must not change what the first start decided.
+            if model.engine == Engine::Local
+                && History::open(&auth::support_dir()).is_ok_and(|h| !h.entries().is_empty())
+            {
+                model.engine = Engine::ChatGpt;
+            }
+            model.engine.save();
+        }
         model.key_error = model.reg.set(model.key).err().unwrap_or_default();
         model.load_history();
         model.refresh();
@@ -137,6 +166,12 @@ impl Model {
             practice: false,
             practice_page: false,
             preview: None,
+            engine: Engine::current(),
+            selection: None,
+            installed: vec![false; PACKS.len()],
+            download: None,
+            model_error: String::new(),
+            locale: platform::locale(),
             connection: Connection::Missing,
             cli: false,
             mic: "unknown",
@@ -194,7 +229,10 @@ impl Model {
     pub fn refresh(&mut self) {
         self.mic = platform::mic();
         self.ax = platform::accessibility();
-        self.cli = auth::executable().is_some();
+        let hub = Hub::from_env();
+        self.installed = PACKS.iter().map(|p| hub.installed(p)).collect();
+        self.selection =
+            Selection::parse(&choice("localModel", "")).filter(|s| self.has_pack(s.pack));
         #[cfg(target_os = "macos")]
         {
             self.login = unsafe { SMAppService::mainAppService().status().0 };
@@ -203,7 +241,11 @@ impl Model {
         {
             self.login = platform::login_enabled() as isize;
         }
-        if !matches!(self.connection, Connection::Login | Connection::Renew) {
+        // The Codex session is only read by people who dictate with ChatGPT.
+        if self.engine == Engine::ChatGpt
+            && !matches!(self.connection, Connection::Login | Connection::Renew)
+        {
+            self.cli = auth::executable().is_some();
             self.connection = match Credentials::load() {
                 Ok(c) if c.needs_refresh() => Connection::Expired,
                 Ok(_) => Connection::Connected,
@@ -213,8 +255,115 @@ impl Model {
         }
         self.dirty = true
     }
+    pub fn has_pack(&self, pack: &Pack) -> bool {
+        PACKS
+            .iter()
+            .zip(&self.installed)
+            .any(|(p, installed)| *installed && p.id == pack.id)
+    }
+    /// Whether the chosen engine can turn speech into text now.
+    pub fn engine_ready(&self) -> bool {
+        match self.engine {
+            Engine::Local => self.selection.is_some(),
+            Engine::ChatGpt => self.connection.usable(),
+        }
+    }
+    pub fn set_engine(&mut self, engine: Engine) {
+        if !self.phase.busy() && self.engine != engine {
+            if self.engine == Engine::ChatGpt {
+                self.cancel_auth()
+            }
+            self.engine = engine;
+            engine.save();
+            self.refresh();
+        }
+    }
+    /// Uses an installed pack with one of its languages.
+    pub fn select(&mut self, key: &str) {
+        if !self.phase.busy()
+            && let Some(selection) = Selection::parse(key)
+            && self.has_pack(selection.pack)
+        {
+            set_choice("localModel", &selection.key());
+            self.selection = Some(selection);
+            self.dirty = true;
+        }
+    }
+    fn preferred_language(&self, pack: &'static Pack) -> &'static str {
+        pack.language_for(&self.locale).unwrap_or(pack.langs[0].0)
+    }
+    pub fn use_pack(&mut self, id: &str) {
+        if let Some(pack) = Pack::find(id) {
+            let lang = self.preferred_language(pack);
+            self.select(&Selection { pack, lang }.key())
+        }
+    }
+    pub fn download(&mut self, id: &str) {
+        let Some(pack) = Pack::find(id).filter(|_| self.download.is_none()) else {
+            return;
+        };
+        self.model_error.clear();
+        let download = Download {
+            pack,
+            lang: self.preferred_language(pack),
+            progress: Default::default(),
+            cancel: Default::default(),
+        };
+        let (tx, progress, cancel) = (
+            self.tx.clone(),
+            download.progress.clone(),
+            download.cancel.clone(),
+        );
+        self.download = Some(download);
+        std::thread::spawn(move || {
+            let result = Hub::from_env().download(pack, &progress, &cancel);
+            let _ = tx.send(Response::Model(pack, result));
+        });
+        self.dirty = true;
+    }
+    pub fn cancel_download(&mut self) {
+        if let Some(d) = &self.download {
+            d.cancel.store(true, Ordering::Relaxed)
+        }
+    }
+    fn downloaded(&mut self, pack: &'static Pack, result: Result<(), Problem>) {
+        let Some(download) = self.download.take().filter(|d| d.pack.id == pack.id) else {
+            return;
+        };
+        self.refresh();
+        match result {
+            Ok(()) if self.selection.is_none() => {
+                let lang = download.lang;
+                self.select(&Selection { pack, lang }.key());
+                if self.selection.is_none() {
+                    // A recording is running. The next refresh reads the choice.
+                    set_choice("localModel", &Selection { pack, lang }.key());
+                }
+            }
+            Ok(()) | Err(Problem::Cancelled) => {}
+            Err(e) => self.model_error = e.to_string(),
+        }
+    }
+    pub fn delete_pack(&mut self, id: &str) {
+        // Models share a file for finding speech, which a running download counts on.
+        if self.phase.busy() || self.download.is_some() {
+            return;
+        }
+        let Some(pack) = Pack::find(id) else { return };
+        self.model_error.clear();
+        local::release(pack);
+        if let Err(e) = Hub::from_env().delete(pack) {
+            self.model_error = e.to_string()
+        }
+        self.refresh();
+        if self.selection.is_none()
+            && let Some((next, _)) = PACKS.iter().zip(&self.installed).find(|(_, i)| **i)
+        {
+            self.use_pack(next.id)
+        }
+    }
     pub fn ready(&self) -> bool {
-        self.connection.usable() && self.mic == "authorized" && self.shortcut_ready()
+        self.engine_ready() && self.mic == "authorized" && self.shortcut_ready()
     }
     pub fn hold_enabled(&self) -> bool {
         #[cfg(target_os = "macos")]
@@ -313,11 +462,17 @@ impl Model {
         }
         self.test = "";
         self.refresh();
-        if !self.connection.usable() {
-            self.fail(
-                "Sign in with ChatGPT in Settings, then start dictation.",
-                "Sign in to ChatGPT",
-            );
+        if !self.engine_ready() {
+            match self.engine {
+                Engine::Local => self.fail(
+                    "Download a speech model in Settings, then start dictation.",
+                    "Download a model first",
+                ),
+                Engine::ChatGpt => self.fail(
+                    "Sign in with ChatGPT in Settings, then start dictation.",
+                    "Sign in to ChatGPT",
+                ),
+            }
             return;
         }
         self.new_job(practice);
@@ -343,6 +498,9 @@ impl Model {
                 self.started = Instant::now();
                 self.elapsed = 0.;
                 self.level = 0.;
+                if let (Engine::Local, Some(selection)) = (self.engine, self.selection) {
+                    local::prepare(selection)
+                }
                 self.state(Phase::Recording, "Listening…", "Listening");
                 self.cue("Tink")
             }
@@ -361,8 +519,10 @@ impl Model {
         self.active = Some(file);
         self.state(Phase::Transcribing, "Transcribing…", "Transcribing");
         let (id, tx, cancel) = (self.generation, self.tx.clone(), self.cancel.clone());
+        let recognizer = Recognizer::current();
         std::thread::spawn(move || {
-            let _ = tx.send(Response::Text(id, service::transcribe(&path, &cancel)));
+            let result = service::transcribe(&path, recognizer, &cancel);
+            let _ = tx.send(Response::Text(id, result));
         });
     }
     pub fn supplied(&mut self, path: PathBuf, practice: bool) {
@@ -400,24 +560,48 @@ impl Model {
             self.preview = None
         }
     }
-    fn receive_text(&mut self, result: Result<String, Failure>) {
+    fn receive_text(&mut self, result: Result<Transcript, Failure>) {
         match result {
-            Ok(text) => {
-                self.active = None;
+            Ok(Transcript { text, incomplete }) => {
+                let audio = self.active.take();
+                if incomplete {
+                    self.retry_audio = audio
+                }
                 self.last = Some(text.clone());
                 if self.practice {
                     self.preview = Some(text);
-                    self.finish(
-                        "Practice text is ready. Your clipboard was not changed.",
-                        "Preview ready",
-                        false,
-                    )
+                    if incomplete {
+                        self.finish(MISSED, "Some speech was missed", false)
+                    } else {
+                        self.finish(
+                            "Practice text is ready. Your clipboard was not changed.",
+                            "Preview ready",
+                            false,
+                        )
+                    }
                 } else {
-                    self.deliver(text, false)
+                    self.deliver(text, false);
+                    if incomplete {
+                        self.warn_missed()
+                    }
                 }
             }
             Err(e) => {
                 let (label, msg, keep) = match &e {
+                    Failure::Unrecognized => (
+                        "Speech not recognized",
+                        "Speech was heard but not recognized. Check the language in Settings, then select Retry."
+                            .into(),
+                        true,
+                    ),
+                    Failure::NoModel | Failure::Model(Problem::Missing) => (
+                        "Download a model first",
+                        "The speech model is missing. Download one in Settings, then select Retry."
+                            .into(),
+                        true,
+                    ),
+                    Failure::Model(_) => ("Speech model problem", e.to_string(), true),
+                    Failure::NotWav => ("WAV file needed", e.to_string(), true),
                     Failure::NoSpeech => (
                         "No speech found",
                         "No speech found. Try another recording.".into(),
@@ -459,6 +643,17 @@ impl Model {
                 self.session = None;
                 self.fail(&msg, label)
             }
+        }
+    }
+    /// Replaces the delivery notice, which would hide that text is missing.
+    fn warn_missed(&mut self) {
+        if let Some((msg, label, _)) = &mut self.pending_notice {
+            *msg = MISSED.into();
+            *label = "Some speech was missed".into();
+        } else if !self.help {
+            self.finish(MISSED, "Some speech was missed", false)
+        } else {
+            self.status = MISSED.into()
         }
     }
     fn deliver(&mut self, text: String, repeat: bool) {
@@ -660,12 +855,16 @@ impl Model {
                     self.connection = Connection::Missing;
                     self.refresh()
                 }
+                Response::Model(pack, r) => self.downloaded(pack, r),
                 _ => {}
             }
         }
     }
     pub fn tick(&mut self, uptime: Duration, sample_modifier_taps: bool) {
         self.receive_responses();
+        if !self.phase.busy() {
+            local::release_idle()
+        }
         if self
             .restore
             .as_ref()
@@ -755,6 +954,7 @@ impl Drop for Model {
     fn drop(&mut self) {
         self.auth_cancel.store(true, Ordering::Relaxed);
         self.cancel.store(true, Ordering::Relaxed);
+        self.cancel_download();
         if let Some(r) = self.restore.take() {
             r.finish()
         }
@@ -768,6 +968,57 @@ impl Drop for Model {
 mod tests {
     use super::*;
 
+    fn transcript(text: &str, incomplete: bool) -> Transcript {
+        Transcript {
+            text: text.into(),
+            incomplete,
+        }
+    }
+
+    #[test]
+    fn incomplete_text_is_delivered_with_a_warning_and_a_retry() {
+        let mut model = Model::idle(Registration::default(), Shortcut::default());
+        model.new_job(true);
+        model.active = Some(AudioFile::supplied(PathBuf::from("practice.wav")));
+        model.receive_text(Ok(transcript("The first half.", true)));
+        assert_eq!(model.phase, Phase::Finished);
+        assert_eq!(model.preview.as_deref(), Some("The first half."));
+        assert_eq!(model.overlay, "Some speech was missed");
+        assert!(model.retry_audio.is_some());
+    }
+
+    #[test]
+    fn local_dictation_needs_a_model_and_no_account() {
+        let mut model = Model::idle(Registration::default(), Shortcut::default());
+        model.engine = Engine::Local;
+        model.connection = Connection::Missing;
+        assert!(!model.engine_ready());
+        model.selection = Selection::parse("bn/bn");
+        assert!(model.engine_ready());
+        model.engine = Engine::ChatGpt;
+        assert!(!model.engine_ready());
+        model.connection = Connection::Expired;
+        assert!(model.engine_ready());
+    }
+
+    #[test]
+    fn progress_does_not_redraw_the_page() {
+        // A new page would replace the Cancel button while someone clicks it.
+        let mut model = Model::idle(Registration::default(), Shortcut::default());
+        model.engine = Engine::Local;
+        let progress = Arc::new(Progress::default());
+        model.download = Some(Download {
+            pack: Pack::find("bn").unwrap(),
+            lang: "bn",
+            progress: progress.clone(),
+            cancel: Default::default(),
+        });
+        let before = crate::views::setup(&model, 0);
+        assert!(before.contains("cancel-download"));
+        progress.done.store(10_000_000, Ordering::Relaxed);
+        assert_eq!(crate::views::setup(&model, 0), before);
+    }
+
     #[test]
     fn cancelled_practice_ignores_late_results() {
         let mut model = Model::idle(Registration::default(), Shortcut::default());
@@ -777,7 +1028,7 @@ mod tests {
         model.leave_practice();
         model
             .tx
-            .send(Response::Text(id, Ok("Late result".into())))
+            .send(Response::Text(id, Ok(transcript("Late result", false))))
             .unwrap();
         model.receive_responses();
         assert!(cancel.load(Ordering::Relaxed));
@@ -791,7 +1042,7 @@ mod tests {
         let mut model = Model::idle(Registration::default(), Shortcut::default());
         model.history = Some(History::open(dir.path()).unwrap());
         model.new_job(true);
-        model.receive_text(Ok("A test transcript.".into()));
+        model.receive_text(Ok(transcript("A test transcript.", false)));
         assert_eq!(model.phase, Phase::Finished);
         assert_eq!(model.preview.as_deref(), Some("A test transcript."));
         assert!(model.history.as_ref().unwrap().entries().is_empty());
@@ -801,7 +1052,12 @@ mod tests {
     #[test]
     fn retry_only_keeps_recoverable_audio() {
         let mut model = Model::idle(Registration::default(), Shortcut::default());
-        for (error, retry) in [(Failure::NoSpeech, false), (Failure::Network, true)] {
+        for (error, retry) in [
+            (Failure::NoSpeech, false),
+            (Failure::Network, true),
+            (Failure::Unrecognized, true),
+            (Failure::Model(Problem::Corrupt), true),
+        ] {
             model.new_job(true);
             model.active = Some(AudioFile::supplied(PathBuf::from("practice.wav")));
             model.receive_text(Err(error));

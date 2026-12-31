@@ -1,12 +1,14 @@
 use crate::model::{Connection, Model, Phase};
 #[cfg(target_os = "macos")]
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 #[cfg(target_os = "macos")]
 use bolo::platform::s;
 use bolo::{
     gestures::Modifier,
     history::Delivery,
+    models::{self, PACKS, Pack},
     platform::{choice, pref, version},
+    service::Engine,
     shortcut::{self, Shortcut},
 };
 #[cfg(target_os = "macos")]
@@ -15,15 +17,16 @@ use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSImage};
 use objc2_foundation::{NSCalendar, NSDate, NSDateFormatter, NSDateFormatterStyle, NSDictionary};
 #[cfg(target_os = "macos")]
 use std::{cell::RefCell, collections::HashMap};
-pub const PAGES: [(&str, &str); 6] = [
+pub const PAGES: [(&str, &str); 7] = [
     ("Home", "house"),
     ("History", "clock.arrow.circlepath"),
+    ("Models", "cpu"),
     ("Shortcut", "command"),
     ("Appearance", "circle.lefthalf.filled"),
     ("Preferences", "slider.horizontal.3"),
     ("Privacy", "hand.raised"),
 ];
-pub const STEPS: [&str; 5] = ["Connect", "Access", "Shortcut", "Try it", "Ready"];
+pub const STEPS: [&str; 5] = ["Speech", "Access", "Shortcut", "Try it", "Ready"];
 pub const ACCENTS: [(&str, &str, &str); 7] = [
     ("system", "Graphite", "#777"),
     ("blue", "Blue", "#2563eb"),
@@ -229,6 +232,203 @@ fn connection(m: &Model, setup: bool) -> String {
         )
     }
     r
+}
+const THIS_COMPUTER: &str = if cfg!(target_os = "macos") {
+    "This Mac"
+} else {
+    "This computer"
+};
+fn megabytes(bytes: u64) -> String {
+    format!("{} MB", bytes.div_ceil(1_000_000))
+}
+/// Where speech becomes text.
+fn engines(m: &Model) -> String {
+    let choices = [
+        (Engine::Local, "local", THIS_COMPUTER),
+        (Engine::ChatGpt, "chatgpt", "ChatGPT"),
+    ]
+    .map(|(engine, value, label)| {
+        format!(
+            "<button data-action='engine:{value}' aria-pressed='{}'>{label}</button>",
+            m.engine == engine
+        )
+    })
+    .join("");
+    row(
+        "Transcribe with",
+        match m.engine {
+            Engine::Local => "Works offline. Your audio is not sent anywhere.",
+            Engine::ChatGpt => "Sends your audio to ChatGPT. Needs a sign-in.",
+        },
+        &format!("<span class='seg'>{choices}</span>"),
+    )
+}
+/// The progress of a download. `progress` in window.js shows it, because a page that is drawn
+/// again for each step replaces the button someone is clicking.
+pub fn download_note(m: &Model) -> Option<(u64, String)> {
+    let d = m.download.as_ref()?;
+    let percent = d.progress.percent();
+    Some((
+        percent,
+        format!("{percent}% of {}", megabytes(d.pack.bytes())),
+    ))
+}
+/// Other names people may look for.
+const OTHER_NAMES: [(&str, &str); 30] = [
+    ("ar", "العربية"),
+    ("az", "azeri"),
+    ("bn", "bangla বাংলা"),
+    ("cs", "čeština"),
+    ("de", "deutsch"),
+    ("el", "ελληνικά"),
+    ("es", "español espanol castellano"),
+    ("fa", "farsi dari فارسی"),
+    ("fr", "français francais"),
+    ("he", "עברית"),
+    ("hi", "हिन्दी"),
+    ("id", "bahasa"),
+    ("it", "italiano"),
+    ("ja", "日本語"),
+    ("ko", "한국어"),
+    ("mr", "मराठी"),
+    ("ms", "bahasa melayu"),
+    ("my", "myanmar"),
+    ("nl", "nederlands flemish"),
+    ("or", "oriya"),
+    ("pl", "polski"),
+    ("pt", "português portugues"),
+    ("ru", "русский"),
+    ("si", "sinhalese"),
+    ("ta", "தமிழ்"),
+    ("tr", "türkçe turkce"),
+    ("uk", "українська"),
+    ("ur", "اردو"),
+    ("vi", "tiếng việt"),
+    ("zh", "mandarin 中文"),
+];
+fn pack_row(m: &Model, pack: &Pack) -> String {
+    let title = pack.title();
+    let id = pack.id;
+    let running = m.download.as_ref().is_some_and(|d| d.pack.id == id);
+    let used = m.selection.filter(|s| s.pack.id == id);
+    // One download runs at a time, and deleting could take a file it relies on.
+    let off = if m.download.is_some() {
+        " disabled"
+    } else {
+        ""
+    };
+    let mut note = format!("<div class='detail'>{}</div>", megabytes(pack.bytes()));
+    let controls = if running {
+        note = format!(
+            "<div class='detail download-text'>Starting…</div><div class='download-bar' role='progressbar' aria-label='Downloading {title}'><i></i></div>"
+        );
+        button("Cancel", "cancel-download", "")
+    } else if m.has_pack(pack) {
+        let select = if used.is_some() {
+            "<span class='good in-use'>In use</span>".into()
+        } else {
+            format!("<button data-action='use-model:{id}' aria-label='Use {title}'>Use</button>")
+        };
+        format!(
+            "{select}<button class='quiet' title='Delete' aria-label='Delete {title}' data-action='delete-model:{id}'{off}>{}</button>",
+            symbol("trash")
+        )
+    } else {
+        format!(
+            "<button data-action='download:{id}' aria-label='Download {title}'{off}>Download</button>"
+        )
+    };
+    // Scripts, dialects and language codes are found too.
+    let words = pack
+        .langs
+        .iter()
+        .map(|(code, name)| {
+            let base = code.split('-').next();
+            let other = OTHER_NAMES.iter().find(|(c, _)| Some(*c) == base);
+            format!("{name} {code} {}", other.map_or("", |(_, names)| names))
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    let mut html = format!(
+        "<div class='row model' data-words='{words}'><div><strong>{title}</strong>{note}</div><div class='controls'>{controls}</div></div>"
+    );
+    if let Some(s) = used
+        && pack.langs.len() > 1
+    {
+        let languages: String = pack
+            .langs
+            .iter()
+            .map(|(code, name)| {
+                format!(
+                    "<button data-action='language:{id}/{code}' aria-pressed='{}'>{name}</button>",
+                    *code == s.lang
+                )
+            })
+            .collect();
+        html += &format!(
+            "<div class='row languages'><strong>I speak</strong><span class='chips'>{languages}</span></div>"
+        );
+    }
+    html
+}
+/// The packs on this computer, then the others, with the system language first.
+fn packs(m: &Model) -> String {
+    let suggested = models::suggested(&m.locale).map(|p| p.id);
+    let list = |installed: bool| {
+        let mut list: Vec<_> = PACKS
+            .iter()
+            .filter(|p| m.has_pack(p) == installed)
+            .collect();
+        list.sort_by_key(|p| Some(p.id) != suggested);
+        list.into_iter().map(|p| pack_row(m, p)).collect::<String>()
+    };
+    let mut html = String::new();
+    if !m.model_error.is_empty() {
+        html += &group(
+            "",
+            &status_row(
+                &tone("exclamationmark.triangle.fill", "bad"),
+                "The model is not ready",
+                &m.model_error,
+                "",
+            ),
+        );
+    }
+    let installed = list(true);
+    if !installed.is_empty() {
+        html += &group("Downloaded", &installed);
+    }
+    html + &format!(
+        "<section class='section filtered'><div class='header'><h2>Languages</h2><input type='search' placeholder='Find a language' aria-label='Find a language' autocomplete='off' spellcheck='false'></div><div class='group'>{}<div class='row no-match' hidden><span class='detail'></span></div></div></section>",
+        list(false)
+    )
+}
+const MODEL_FILES: &str = "Models come from TelegramMessenger/TinyASR on Hugging Face, and Bolo checks each file after the download. They are kept in the Hugging Face cache in your user folder, where other tools can use them too. Deleting a model here removes it from that cache.";
+fn speech_models(m: &Model) -> String {
+    let content = match m.engine {
+        Engine::Local => packs(m) + &disclosure("Where models are kept", MODEL_FILES),
+        Engine::ChatGpt => group("Account", &connection(m, false)),
+    };
+    group("", &engines(m)) + &content
+}
+/// The chosen engine in one or two rows.
+fn speech_summary(m: &Model) -> String {
+    match (m.engine, m.selection) {
+        (Engine::ChatGpt, _) => connection(m, false),
+        (_, Some(s)) => status_row(
+            &tone("checkmark.circle.fill", "good"),
+            s.language(),
+            os_text("Transcribed on this Mac", "Transcribed on this computer"),
+            &button("Change", "page:2", ""),
+        ),
+        _ => status_row(
+            &tone("exclamationmark.circle.fill", "warn"),
+            "No speech model",
+            "Download one for your language.",
+            &button("Choose a model", "page:2", "primary"),
+        ),
+    }
 }
 #[cfg(not(target_os = "macos"))]
 const PERMISSIONS: &str = "Bolo uses the default microphone during dictation. Automatic paste sends Ctrl+V to the original focused window when your desktop permits it.";
@@ -644,11 +844,19 @@ fn preferences(m: &Model) -> String {
 }
 fn privacy(m: &Model) -> String {
     let mut rows = String::new();
-    for (icon, t, body, extra) in [
+    let local = m.engine == Engine::Local;
+    let mut items = vec![
         (
             "waveform",
             "Audio",
-            "Sent to ChatGPT for transcription.",
+            if local {
+                os_text(
+                    "Transcribed on this Mac. It is not sent anywhere.",
+                    "Transcribed on this computer. It is not sent anywhere.",
+                )
+            } else {
+                "Sent to ChatGPT for transcription."
+            },
             "",
         ),
         (
@@ -669,13 +877,23 @@ fn privacy(m: &Model) -> String {
             ),
             "",
         ),
+    ];
+    items.push(if local {
+        (
+            "arrow.down.circle",
+            "Speech models",
+            "Downloaded from Hugging Face when you ask.",
+            "Hugging Face sees which model you download and your network address. Models are kept in the Hugging Face cache in your user folder. Nothing about your dictation is sent.",
+        )
+    } else {
         (
             "key",
             "Sign-in",
             "Shared with Codex CLI.",
             "Credentials stay in Codex CLI storage. This app makes no copy. To sign out, run “codex logout” in Terminal. This also signs out Codex CLI.",
-        ),
-    ] {
+        )
+    });
+    for (icon, t, body, extra) in items {
         let heading = format!(
             "<span class='privacy-icon'>{}</span><span class='privacy-copy'><strong>{t}</strong><span>{body}</span></span>",
             symbol(icon)
@@ -697,7 +915,11 @@ fn privacy(m: &Model) -> String {
             disclosure("About these permissions", PERMISSIONS),
             mark(),
             esc(&version()),
-            button("Codex CLI documentation", "docs", "quiet")
+            if local {
+                String::new()
+            } else {
+                button("Codex CLI documentation", "docs", "quiet")
+            }
         )
 }
 fn history(m: &Model) -> String {
@@ -856,7 +1078,7 @@ pub fn overlay(m: &Model) -> (String, f64, f64) {
                     "checkmark.circle.fill"
                 } else if m.overlay == "No speech found" {
                     "waveform.slash"
-                } else if m.phase == Phase::Failed {
+                } else if m.phase == Phase::Failed || m.overlay == "Some speech was missed" {
                     "exclamationmark.circle"
                 } else {
                     "doc.on.clipboard"
@@ -896,6 +1118,7 @@ pub fn settings(m: &Model, page: usize) -> String {
     let intro = [
         "Your dictation setup at a glance.",
         "Review and reuse your recent dictation.",
+        "Choose the languages you speak and where speech becomes text.",
         "Choose how you start and stop listening.",
         "Personalize Bolo and the recording bar.",
         "Control what happens during and after dictation.",
@@ -910,10 +1133,11 @@ pub fn settings(m: &Model, page: usize) -> String {
     }
     let content = match page {
         1 => history(m),
-        2 => shortcuts(m, false),
-        3 => appearance(),
-        4 => preferences(m),
-        5 => privacy(m),
+        2 => speech_models(m),
+        3 => shortcuts(m, false),
+        4 => appearance(),
+        5 => preferences(m),
+        6 => privacy(m),
         _ => {
             let ins = instructions(m);
             let title = if m.ready() {
@@ -922,7 +1146,7 @@ pub fn settings(m: &Model, page: usize) -> String {
                 "Finish setting up Bolo"
             };
             let action = if m.ready() {
-                button("Change shortcut", "page:2", "")
+                button("Change shortcut", "page:3", "")
             } else {
                 button("Open setup", "setup", "")
             };
@@ -932,9 +1156,9 @@ pub fn settings(m: &Model, page: usize) -> String {
                 if m.ready() {
                     esc(&ins)
                 } else {
-                    "Check your account, microphone, and shortcut.".into()
+                    "Check your speech model, microphone, and shortcut.".into()
                 },
-                group("Account", &connection(m, false)),
+                group("Speech to text", &speech_summary(m)),
                 group("Access", &permissions(m, false)),
                 disclosure(
                     "How dictation works",
@@ -946,7 +1170,7 @@ pub fn settings(m: &Model, page: usize) -> String {
             )
         }
     };
-    let locked = m.phase.busy() && !matches!(page, 1 | 3);
+    let locked = m.phase.busy() && !matches!(page, 1 | 4);
     let content = if locked {
         format!(
             "<div class='detail'>Finish the current dictation to change settings.</div><fieldset class='list' disabled>{content}</fieldset>"
@@ -966,11 +1190,14 @@ fn practice(m: &Model) -> String {
             "",
             &button("Cancel it", "cancel", ""),
         )
-    } else if !m.practice && !m.connection.usable() {
+    } else if !m.practice && !m.engine_ready() {
         row(
-            "Sign in to ChatGPT first",
+            match m.engine {
+                Engine::Local => "Download a speech model first",
+                Engine::ChatGpt => "Sign in to ChatGPT first",
+            },
             "",
-            &button("Go to Connect", "step:0", ""),
+            &button("Go to Speech", "step:0", ""),
         )
     } else if !m.practice && m.mic != "authorized" {
         row(
@@ -992,13 +1219,18 @@ fn practice(m: &Model) -> String {
                 } else {
                     String::new()
                 } + &button("Start over", "practice", "quiet")
-                    + &if m.overlay == "Sign in to ChatGPT" {
-                        button("Go to Connect", "step:0", "")
+                    + &if !m.engine_ready() || m.overlay == "Sign in to ChatGPT" {
+                        button("Go to Speech", "step:0", "")
                     } else if m.overlay == "Microphone access is off" {
                         button("Microphone settings", "mic-settings", "")
                     } else {
                         String::new()
                     }),
+            ),
+            _ if m.preview.is_some() && m.retry_audio.is_some() => row(
+                "Some speech was missed",
+                "Retry, or speak a little closer to the microphone.",
+                &(button("Retry", "retry", "primary") + &button("Start over", "practice", "quiet")),
             ),
             _ => row(
                 if m.preview.is_some() {
@@ -1048,8 +1280,14 @@ pub fn setup(m: &Model, step: usize) -> String {
         4 => {
             let key_label = m.key.label();
             let mut rows = String::new();
-            for (name, value, ok, action) in [
-                (
+            let speech = match m.engine {
+                Engine::Local => (
+                    "Speech model",
+                    m.selection.map_or("Not downloaded", |s| s.language()),
+                    m.engine_ready(),
+                    "step:0",
+                ),
+                Engine::ChatGpt => (
                     "ChatGPT",
                     match m.connection {
                         Connection::Connected => "Connected",
@@ -1060,9 +1298,12 @@ pub fn setup(m: &Model, step: usize) -> String {
                         Connection::Missing if !m.cli => "Codex CLI not installed",
                         Connection::Missing => "Not signed in",
                     },
-                    m.connection.usable(),
+                    m.engine_ready(),
                     "step:0",
                 ),
+            };
+            for (name, value, ok, action) in [
+                speech,
                 (
                     "Microphone",
                     match m.mic {
@@ -1144,22 +1385,38 @@ pub fn setup(m: &Model, step: usize) -> String {
         }
         _ => (
             "Dictate into any app",
-            "Connect your ChatGPT account to turn speech into text wherever you type.".into(),
+            match m.engine {
+                Engine::Local => os_text(
+                    "Download a small speech model. It works offline, and your audio stays on this Mac.",
+                    "Download a small speech model. It works offline, and your audio stays on this computer.",
+                ),
+                Engine::ChatGpt => {
+                    "Connect your ChatGPT account to turn speech into text wherever you type."
+                }
+            }
+            .into(),
             format!(
-                "<div>{}<p class='footnote'>Audio is sent to ChatGPT for transcription.</p>{}</div>",
-                group("", &connection(m, true)),
-                disclosure(
-                    "Storage and account",
-                    os_text(
-                        "Recordings are temporary files. Transcripts are saved on this Mac, and you can remove them in History. Sign-in is shared with Codex CLI, and this app makes no copy of your credentials.",
-                        "Recordings are temporary files. Transcripts are saved on this computer, and you can remove them in History. Sign-in is shared with Codex CLI."
-                    )
-                )
+                "<div>{}{}</div>",
+                group("", &engines(m)),
+                match m.engine {
+                    Engine::Local =>
+                        packs(m) + &disclosure("Where models are kept", MODEL_FILES),
+                    Engine::ChatGpt =>
+                        group("", &connection(m, true))
+                            + "<p class='footnote'>Audio is sent to ChatGPT for transcription.</p>"
+                            + &disclosure(
+                                "Storage and account",
+                                os_text(
+                                    "Recordings are temporary files. Transcripts are saved on this Mac, and you can remove them in History. Sign-in is shared with Codex CLI, and this app makes no copy of your credentials.",
+                                    "Recordings are temporary files. Transcripts are saved on this computer, and you can remove them in History. Sign-in is shared with Codex CLI."
+                                )
+                            ),
+                }
             ),
         ),
     };
     let pending = match step {
-        0 => !m.connection.usable(),
+        0 => !m.engine_ready(),
         1 => m.mic != "authorized",
         3 => m.preview.is_none(),
         _ => false,

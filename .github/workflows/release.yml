@@ -57,9 +57,7 @@ jobs:
       - name: Test and prepare the packaging tools
         working-directory: source
         run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          rustup toolchain install --no-self-update # the version in rust-toolchain.toml
           cargo test --locked
           python3 -m venv "$RUNNER_TEMP/dmg-tools"
           "$RUNNER_TEMP/dmg-tools/bin/pip" install 'dmgbuild[badge-icons]==1.6.7'
