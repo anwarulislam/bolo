@@ -15,7 +15,7 @@ case "$CHANNEL" in
     mode=(--preview)
     ;;
   stable)
-    if [[ $TAG == v1.0.0 ]]; then
+    if [[ $TAG == v1.0.0 || $TAG == v2.0.0 ]]; then
       export BOLO_SIGNING_IDENTITY=-
       mode=(--ad-hoc)
     else

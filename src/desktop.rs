@@ -7,6 +7,7 @@ use block2::RcBlock;
 use bolo::{
     paste,
     platform::{self, choice, pref, s, set_pref},
+    service::Engine,
     shortcut::{self, Shortcut},
 };
 use objc2::{
@@ -165,6 +166,7 @@ struct Desktop {
     refresh_until: Instant,
     last_refresh: Instant,
     last_meter: Instant,
+    last_progress: Instant,
     last_announcement: String,
     modifier_monitor: Option<Retained<AnyObject>>,
 }
@@ -222,6 +224,15 @@ impl Desktop {
                 "overlayPlacement" if ["top", "bottom"].contains(&v) => {
                     platform::set_choice(key, v)
                 }
+                "engine" => m.set_engine(if v == "local" {
+                    Engine::Local
+                } else {
+                    Engine::ChatGpt
+                }),
+                "download" => m.download(v),
+                "use-model" => m.use_pack(v),
+                "language" => m.select(v),
+                "delete-model" => m.delete_pack(v),
                 "copy" | "delete" => {
                     if let Ok(id) = uuid::Uuid::parse_str(v) {
                         if key == "copy"
@@ -285,6 +296,7 @@ impl Desktop {
             "sign-in" => m.auth(true),
             "renew" => m.auth(false),
             "cancel-auth" => m.cancel_auth(),
+            "cancel-download" => m.cancel_download(),
             "capture" => m.capture_key(),
             "end-capture" => m.end_capture(),
             "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
@@ -502,6 +514,16 @@ impl Desktop {
                 }
             }
             self.last_meter = Instant::now()
+        }
+        if self.last_progress.elapsed() >= Duration::from_millis(200)
+            && let Some((percent, text)) = views::download_note(&self.model)
+        {
+            for surface in [&self.settings, &self.setup].into_iter().flatten() {
+                if surface.ready {
+                    surface.js(&format!("progress({percent},'{text}')"))
+                }
+            }
+            self.last_progress = Instant::now()
         }
     }
     fn update_modifier_monitor(&mut self) {
@@ -802,6 +824,7 @@ pub fn run(launch: Launch, mtm: MainThreadMarker) {
             last_refresh: now,
             refresh_until: now,
             last_meter: now,
+            last_progress: now,
             last_announcement: String::new(),
             modifier_monitor: None,
         })

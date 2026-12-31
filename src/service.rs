@@ -1,5 +1,9 @@
+//! Turns a recording into text, on this computer or with ChatGPT.
 use crate::{
     auth::{self, Cancel, Credentials},
+    local,
+    models::{Problem, Selection},
+    platform::{choice, pref, set_choice},
     transcript,
 };
 use curl::easy::{Easy, List};
@@ -15,6 +19,58 @@ pub enum Failure {
     Network,
     Auth(String),
     Cancelled,
+    /// Speech was heard, but no words came out.
+    Unrecognized,
+    /// Local models read uncompressed WAV files only.
+    NotWav,
+    NoModel,
+    Model(Problem),
+}
+/// What turns speech into text.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Engine {
+    Local,
+    ChatGpt,
+}
+impl Engine {
+    /// The user's choice. Before there is one, people who already set up Bolo keep ChatGPT.
+    pub fn current() -> Self {
+        match choice("engine", "").as_str() {
+            "local" => Self::Local,
+            "chatgpt" => Self::ChatGpt,
+            _ if pref("onboardingCompleted", false) => Self::ChatGpt,
+            _ => Self::Local,
+        }
+    }
+    pub fn save(self) {
+        set_choice(
+            "engine",
+            match self {
+                Self::Local => "local",
+                Self::ChatGpt => "chatgpt",
+            },
+        )
+    }
+}
+#[derive(Debug, PartialEq)]
+pub struct Transcript {
+    pub text: String,
+    /// Some speech in the recording has no words in the text.
+    pub incomplete: bool,
+}
+/// The recognizer for one recording, fixed when the recording is handed over.
+#[derive(Clone, Copy)]
+pub enum Recognizer {
+    Local(Option<Selection>),
+    ChatGpt,
+}
+impl Recognizer {
+    pub fn current() -> Self {
+        match Engine::current() {
+            Engine::Local => Self::Local(Selection::parse(&choice("localModel", ""))),
+            Engine::ChatGpt => Self::ChatGpt,
+        }
+    }
 }
 impl fmt::Display for Failure {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -35,6 +91,14 @@ impl fmt::Display for Failure {
             Self::Network => "ChatGPT could not be reached. Check your network, then select Retry.",
             Self::Auth(s) => s,
             Self::Cancelled => "Recording was cancelled.",
+            Self::Unrecognized => {
+                "Speech was heard but not recognized. Check the language, then try again."
+            }
+            Self::NotWav => {
+                "Local speech models read WAV files. Convert the recording, or use ChatGPT."
+            }
+            Self::NoModel => "Download a speech model in Settings first.",
+            Self::Model(problem) => return problem.fmt(f),
         })
     }
 }
@@ -144,7 +208,22 @@ impl Upload {
         Ok(text)
     }
 }
-pub fn transcribe(path: &Path, cancel: &Cancel) -> Result<String, Failure> {
+/// Audio only leaves this computer with [`Recognizer::ChatGpt`]. A local failure never falls back to it.
+pub fn transcribe(
+    path: &Path,
+    recognizer: Recognizer,
+    cancel: &Cancel,
+) -> Result<Transcript, Failure> {
+    match recognizer {
+        Recognizer::Local(None) => Err(Failure::NoModel),
+        Recognizer::Local(Some(selection)) => local::transcribe(path, selection, cancel),
+        Recognizer::ChatGpt => chatgpt(path, cancel).map(|text| Transcript {
+            text,
+            incomplete: false,
+        }),
+    }
+}
+fn chatgpt(path: &Path, cancel: &Cancel) -> Result<String, Failure> {
     let upload = Upload::from_file(path, None)?;
     let mut creds = Credentials::load().map_err(Failure::Auth)?;
     if creds.needs_refresh() {

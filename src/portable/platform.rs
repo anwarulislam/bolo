@@ -73,6 +73,10 @@ pub fn choice(key: &str, default: &str) -> String {
 pub fn set_choice(key: &str, v: &str) {
     store(key, v.into())
 }
+/// The language the user prefers, such as `en-GB` or `en_GB.UTF-8`.
+pub fn locale() -> String {
+    native::locale()
+}
 pub fn version() -> String {
     include_str!("../../VERSION").trim().into()
 }

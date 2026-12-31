@@ -24,10 +24,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y dpkg-dev libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev libasound2-dev libcurl4-openssl-dev libxdo-dev libxtst-dev libdbus-1-dev python3-pyatspi at-spi2-core dbus-x11 xvfb xauth xdotool
-      - name: Use stable Rust
-        run: |
-          rustup update stable --no-self-update
-          rustup default stable
+      - name: Install the Rust version in rust-toolchain.toml
+        run: rustup toolchain install --no-self-update
       - name: Run tests
         run: cargo test --locked
       - name: Locate the Windows installer compiler

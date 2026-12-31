@@ -55,6 +55,8 @@ function render(body, page, theme, accent) {
   root.dataset.accent = accent;
   const oldScroll = document.querySelector("main")?.scrollTop || 0;
   const focused = document.activeElement?.dataset.action;
+  const search = page === lastPage ? document.querySelector("input[type=search]") : null;
+  const searching = search && document.activeElement === search;
   const disclosures = new Map();
   const switches = new Map();
   const focusedSummary = document.activeElement?.closest("summary")?.textContent;
@@ -109,6 +111,13 @@ function render(body, page, theme, accent) {
       document
         .querySelector('[data-action="' + CSS.escape(focused) + '"]')
         ?.focus({ preventScroll: true });
+    const input = document.querySelector("input[type=search]");
+    if (search && input) {
+      // The page is drawn anew, so the same element goes back in with its text and selection.
+      input.replaceWith(search);
+      if (searching) search.focus({ preventScroll: true });
+      filterModels();
+    }
     const main = document.querySelector("main");
     if (main) main.scrollTop = oldScroll;
   }
@@ -130,6 +139,8 @@ function render(body, page, theme, accent) {
     }
   }
   lastPage = page;
+  if (!document.querySelector(".download-bar")) lastProgress = null;
+  else if (lastProgress) progress(...lastProgress);
   for (const el of document.querySelectorAll(".entry")) {
     const text = el.querySelector(".transcript");
     const more = el.querySelector(".expand");
@@ -139,6 +150,30 @@ function render(body, page, theme, accent) {
     more.textContent = el.classList.contains("expanded")
       ? "Show less"
       : "Show more";
+  }
+}
+function filterModels() {
+  const input = document.querySelector("input[type=search]");
+  const wanted = input.value.trim().toLowerCase();
+  let found = 0;
+  for (const row of document.querySelectorAll(".filtered .model"))
+    found += !(row.hidden = !(" " + row.dataset.words).includes(" " + wanted));
+  const note = document.querySelector(".no-match");
+  note.hidden = found > 0;
+  const downloaded = [...document.querySelectorAll(".model")].some((row) =>
+    (" " + row.dataset.words).includes(" " + wanted));
+  note.firstElementChild.textContent = downloaded
+    ? "You already downloaded the model for this language."
+    : "There is no local model for this language. ChatGPT may support it.";
+}
+document.addEventListener("input", filterModels);
+let lastProgress = null;
+function progress(percent, text) {
+  lastProgress = [percent, text];
+  for (const el of document.querySelectorAll(".download-text")) el.textContent = text;
+  for (const el of document.querySelectorAll(".download-bar")) {
+    el.style.setProperty("--done", percent + "%");
+    el.setAttribute("aria-valuenow", percent);
   }
 }
 function meter(time, level) {
@@ -183,6 +218,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.target.type === "search") return;
   if (
     event.key === "Escape" &&
     document.querySelector('footer [data-action="back"]')

@@ -9,11 +9,17 @@ use std::{
 };
 use windows_sys::Win32::{
     Foundation::*,
+    Globalization::GetUserDefaultLocaleName,
     System::{DataExchange::*, Memory::*, Threading::*},
     UI::{Input::KeyboardAndMouse::*, Shell::ShellExecuteW, WindowsAndMessaging::*},
 };
 fn wide(s: &OsStr) -> Vec<u16> {
     s.encode_wide().chain([0]).collect()
+}
+pub fn locale() -> String {
+    let mut name = [0u16; 85];
+    let length = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+    String::from_utf16_lossy(&name[..(length.max(1) - 1) as usize])
 }
 pub fn open(s: &str) -> bool {
     unsafe {

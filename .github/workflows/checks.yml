@@ -12,9 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test, lint and package
         run: |
-          rustup update stable
-          rustup default stable
-          rustup component add clippy rustfmt
+          rustup toolchain install # the version in rust-toolchain.toml
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
@@ -22,7 +20,7 @@ jobs:
       - name: Check release scripts
         run: |
           bash -n scripts/build.sh
-          python3 -m py_compile scripts/package-dmg.py
+          python3 -m py_compile scripts/package-dmg.py scripts/release_build.py scripts/package-desktop.py
   desktop:
     uses: ./.github/workflows/desktop-packages.yml
     with:

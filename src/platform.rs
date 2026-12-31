@@ -8,7 +8,9 @@ use objc2::{
 use objc2_app_kit::{NSFont, NSRunningApplication, NSWorkspace};
 use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAudio};
 use objc2_avf_audio::*;
-use objc2_foundation::{NSBundle, NSDictionary, NSNumber, NSString, NSURL, NSUserDefaults};
+use objc2_foundation::{
+    NSBundle, NSDictionary, NSLocale, NSNumber, NSString, NSURL, NSUserDefaults,
+};
 use std::os::unix::fs::PermissionsExt;
 use std::{
     ffi::c_void,
@@ -38,6 +40,12 @@ pub fn set_choice(key: &str, v: &str) {
     unsafe {
         NSUserDefaults::standardUserDefaults().setObject_forKey(Some(&s(v)), &s(key));
     }
+}
+/// The language the user prefers, such as `en-GB`.
+pub fn locale() -> String {
+    NSLocale::preferredLanguages()
+        .firstObject()
+        .map_or_else(String::new, |l| l.to_string())
 }
 pub fn mic() -> &'static str {
     match unsafe { AVCaptureDevice::authorizationStatusForMediaType(AVMediaTypeAudio.unwrap()) } {

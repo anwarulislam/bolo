@@ -5,6 +5,7 @@ use crate::{
 use bolo::{
     native, paste,
     platform::{self, pref, set_pref},
+    service::Engine,
     shortcut::{self, Shortcut},
 };
 use std::{
@@ -123,6 +124,7 @@ struct Desktop {
     quit: bool,
     started: Instant,
     last_meter: Instant,
+    last_progress: Instant,
 }
 impl Desktop {
     fn show(&mut self, kind: Kind, el: &Loop) -> Result<(), Box<dyn Error>> {
@@ -211,6 +213,15 @@ impl Desktop {
                         }
                     }
                 }
+                "engine" => m.set_engine(if value == "local" {
+                    Engine::Local
+                } else {
+                    Engine::ChatGpt
+                }),
+                "download" => m.download(value),
+                "use-model" => m.use_pack(value),
+                "language" => m.select(value),
+                "delete-model" => m.delete_pack(value),
                 "copy" if !m.lease() => {
                     if let Ok(id) = uuid::Uuid::parse_str(value)
                         && let Some(e) = m
@@ -238,7 +249,7 @@ impl Desktop {
                 "settings" => self.show(Kind::Settings, el)?,
                 "setup" => self.show(Kind::Setup, el)?,
                 "preferences" => {
-                    self.page = 4;
+                    self.page = 5;
                     self.show(Kind::Settings, el)?;
                 }
                 "next" if self.step == 4 => {
@@ -260,6 +271,7 @@ impl Desktop {
                 "sign-in" => m.auth(true),
                 "renew" => m.auth(false),
                 "cancel-auth" => m.cancel_auth(),
+                "cancel-download" => m.cancel_download(),
                 "capture" => m.capture_key(),
                 "end-capture" => m.end_capture(),
                 "clear-shortcut" if !m.phase.busy() => m.save_key(Shortcut::Unassigned),
@@ -373,6 +385,16 @@ impl Desktop {
             }
             self.last_meter = Instant::now();
         }
+        if self.last_progress.elapsed() >= Duration::from_millis(200)
+            && let Some((percent, text)) = views::download_note(&self.model)
+        {
+            for k in [Kind::Setup, Kind::Settings] {
+                if let Some(v) = self.windows.get(&k) {
+                    v.eval(&format!("progress({percent},'{text}')"));
+                }
+            }
+            self.last_progress = Instant::now();
+        }
         Ok(())
     }
     fn view_kind(&self, id: WindowId) -> Option<Kind> {
@@ -411,6 +433,7 @@ pub fn run(launch: Launch) -> Result<(), Box<dyn Error>> {
         quit: false,
         started: now,
         last_meter: now,
+        last_progress: now,
     };
     match launch {
         Launch::Normal if !pref("onboardingCompleted", false) => {

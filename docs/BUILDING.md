@@ -1,6 +1,6 @@
 # Build Bolo
 
-Run the commands from the repository root with stable Rust. Packaging also needs Python 3.
+Run the commands from the repository root with Rust from [rustup](https://rustup.rs). `rust-toolchain.toml` pins the compiler version, and rustup installs it when needed. Packaging also needs Python 3.
 
 ## Platform prerequisites
 
@@ -13,6 +13,12 @@ sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
   libayatana-appindicator3-dev libasound2-dev libcurl4-openssl-dev libxdo-dev \
   libxtst-dev libdbus-1-dev
 ```
+
+## Size-optimized release builds
+
+`scripts/release_build.py` compiles every release executable, including the ones in the packages below. It builds Rust's standard library again for size, which makes room for speech recognition within the 3 MB limit. Cargo still calls this unstable, so the script sets `RUSTC_BOOTSTRAP=1` for the pinned compiler. Crash messages in these builds leave out the source line. It needs rustup and the `rust-src` component. A plain `cargo build --release` also works but gives a larger executable.
+
+To change the compiler, edit `rust-toolchain.toml`, build every package and run the tests.
 
 ## Development build
 
@@ -86,7 +92,7 @@ The script packages the local window resources, fonts and app icon, then signs t
 | Build and install for your user   | `./scripts/build.sh --install`   | `dist/Bolo.app` and `~/Applications/Bolo.app`    |
 | Build for Apple Silicon and Intel | `./scripts/build.sh --universal` | `dist/Bolo.app` with `arm64` and `x86_64` slices |
 
-Install both Rust targets with `rustup target add aarch64-apple-darwin x86_64-apple-darwin` before building a universal app. After a universal build, verify both architectures and the signature.
+After a universal build, verify both architectures and the signature.
 
 ```sh
 lipo -archs dist/Bolo.app/Contents/MacOS/Bolo

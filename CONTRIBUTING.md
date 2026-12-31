@@ -5,7 +5,7 @@ Small fixes can go directly to a pull request.
 
 ## Local setup
 
-1. Install stable Rust, Xcode Command Line Tools and Python 3 on macOS 13 or later.
+1. Install Rust with [rustup](https://rustup.rs), Xcode Command Line Tools and Python 3 on macOS 13 or later.
 2. Clone this repository.
 3. Run `cargo test --locked`.
 4. Run `./scripts/build.sh` to create `dist/Bolo.app`.

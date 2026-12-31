@@ -1,0 +1,5 @@
+# Release builds rely on an unstable Cargo feature, so the compiler changes only on purpose.
+[toolchain]
+channel = "1.99.1"
+components = ["clippy", "rustfmt", "rust-src"]
+profile = "minimal"

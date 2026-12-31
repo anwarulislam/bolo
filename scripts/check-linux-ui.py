@@ -70,6 +70,7 @@ def main():
             for page, content in [
                 ("Home", "How dictation works"),
                 ("History", "No transcripts yet"),
+                ("Models", "Transcribe with"),
                 ("Appearance", "Theme"),
                 ("Preferences", "Open at login"),
                 ("Privacy", "Recordings Temporary files on this computer."),

@@ -1,6 +1,18 @@
 # Troubleshooting
 
+## Speech models
+
+**Download failed.** Select **Download** again. Bolo continues from where it stopped.
+
+**Some speech was not recognized.** Select **Retry**, or try another model that covers your language. English is in two models. Speak close to the microphone, because noise and unclear speech lower the accuracy.
+
+**Wrong language.** Models that cover several languages show **I speak** in **Settings → Models**. Select the language you are speaking.
+
+**Models take up space.** Delete them in **Settings → Models**. They are in the Hugging Face cache, usually `~/.cache/huggingface/hub`.
+
 ## Sign-in
+
+This applies only when ChatGPT is selected in **Settings → Models**.
 
 Install [Codex CLI](https://developers.openai.com/codex/cli/) before starting browser sign-in.
 Bolo checks `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin` and the app's PATH for `codex`.

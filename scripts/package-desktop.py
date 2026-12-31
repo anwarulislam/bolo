@@ -14,30 +14,10 @@ import tarfile
 import tempfile
 import zipfile
 
+from release_build import build, host
+
 ROOT = Path(__file__).resolve().parents[1]
 BUDGET = 3_000_000
-
-
-def build(target, explicit_target):
-    cmd = [
-        "cargo",
-        "build",
-        "--release",
-        "--locked",
-        "--bin",
-        "Bolo",
-        "--message-format=json-render-diagnostics",
-    ]
-    if explicit_target:
-        cmd.extend(["--target", target])
-    result = subprocess.run(cmd, check=True, stdout=subprocess.PIPE, text=True)
-    messages = [json.loads(line) for line in result.stdout.splitlines()]
-    executable = next(
-        Path(m["executable"])
-        for m in reversed(messages)
-        if m.get("executable") and m["target"]["name"] == "Bolo"
-    )
-    return executable
 
 
 def imports(pe):
@@ -116,11 +96,16 @@ def notices(target, extra):
         out, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
     ) as z:
         z.writestr("Packages.txt", "\n".join(sorted(packages)) + "\n")
-        for i, (text, names) in enumerate(texts.items(), start=1):
-            z.writestr(
-                f"Licenses/{i:03}.txt",
-                (", ".join(sorted(names)) + "\n\n").encode() + text,
-            )
+        # Many licenses differ only in a name. In one file, with similar texts next to each
+        # other, the shared text takes almost no space.
+        alike = sorted(texts.items(), key=lambda item: b" ".join(item[0].split())[-600:])
+        z.writestr(
+            "Licenses.txt",
+            f"\n\n{'=' * 80}\n\n".encode().join(
+                (", ".join(sorted(names)) + "\n\n").encode() + text
+                for text, names in alike
+            ),
+        )
         for f in [ROOT / "LICENSE", *extra]:
             z.write(f, f.name)
     return out.getvalue()
@@ -165,16 +150,13 @@ def main():
     )
     args = parser.parse_args()
     os.chdir(ROOT)
-    info = subprocess.check_output(["rustc", "-vV"], text=True)
-    target = args.target or next(
-        s[6:] for s in info.splitlines() if s.startswith("host: ")
-    )
+    target = args.target or host()
     win = "windows" in target
     if not win and "linux" not in target:
         parser.error("Use scripts/build.sh for macOS")
     if args.installer and win and target != "x86_64-pc-windows-msvc":
         parser.error("Build the setup EXE with the x86_64-pc-windows-msvc target")
-    binary = build(target, args.target is not None)
+    binary = build(target)
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
     name = f"Bolo-{'windows' if win else 'linux'}-{target.split('-')[0]}"
