@@ -470,21 +470,11 @@ fn permissions(m: &Model, _setup: bool) -> String {
     rows
 }
 #[cfg(target_os = "macos")]
+const ALLOWED: &str = "<span class='allowed'>Allowed</span>";
+#[cfg(target_os = "macos")]
 fn permissions(m: &Model, setup: bool) -> String {
     let (title, detail, action) = match m.mic {
-        "authorized" => (
-            "Microphone",
-            "",
-            format!(
-                "Allowed {}",
-                icon_button(
-                    "Check microphone again",
-                    "refresh",
-                    "arrow.clockwise",
-                    "quiet"
-                )
-            ),
-        ),
+        "authorized" => ("Microphone", "", ALLOWED.into()),
         "notDetermined" => (
             "Microphone",
             "Required to hear you.",
@@ -526,7 +516,7 @@ fn permissions(m: &Model, setup: bool) -> String {
                 "Automatic paste is off."
             },
             &if automatic {
-                "Allowed".into()
+                ALLOWED.into()
             } else {
                 button("Turn on paste", "automaticPaste", "")
             },
@@ -543,21 +533,17 @@ fn permissions(m: &Model, setup: bool) -> String {
             &symbol("circle.dashed"),
             "Accessibility",
             "Optional. Lets the app paste for you.",
-            &(button("Allow", "ax", "")
-                + &button("Open Settings", "ax-settings", "quiet")
-                + &icon_button(
-                    "Check Accessibility again",
-                    "refresh",
-                    "arrow.clockwise",
-                    "quiet",
-                )),
+            &(if setup {
+                button("Skip", "automaticPaste", "quiet")
+            } else {
+                String::new()
+            } + &button("Allow", "ax", "")),
         );
-        if setup {
-            output += &button("Skip and use manual paste", "automaticPaste", "quiet")
-        }
         output += &format!(
-            "<details class='detail'><summary>Already turned on?</summary><p>After an update, macOS can keep an old entry that no longer matches this app. In System Settings, remove Bolo with −, add this app with +, then reopen Bolo.</p>{}</details>",
-            button("Show this app", "reveal", "quiet")
+            "<details class='help'><summary>Already turned it on?</summary><p>After an update, macOS can keep an old entry that no longer matches this app. In System Settings, remove Bolo with −, add this app with +, then reopen Bolo.</p><div class='help-actions'>{}{}{}</div></details>",
+            button("Open Settings", "ax-settings", ""),
+            button("Show Bolo in Finder", "reveal", ""),
+            button("Check again", "refresh", "")
         )
     }
     output

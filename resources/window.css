@@ -848,14 +848,15 @@ summary.privacy-heading:hover .privacy-icon { color: var(--text); }
 .disclosure > summary:hover { color: var(--text); }
 .disclosure > summary::before { display: none; }
 .disclosure > p { margin: 9px 11px 4px; line-height: 1.5; }
-.disclosure > summary::after, summary.privacy-heading::after {
+.disclosure > summary::after, .help > summary::after, summary.privacy-heading::after {
   content: ""; justify-self: center; flex: none; width: 6px; height: 6px;
   border: solid var(--secondary); border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg); transition: transform 180ms ease;
+  transform: translateY(-2px) rotate(45deg); transition: transform 180ms ease;
 }
 .privacy-item[open]:not([data-closing]) > summary::after,
+.help[open]:not([data-closing]) > summary::after,
 .disclosure[open]:not([data-closing]) > summary::after {
-  transform: rotate(225deg);
+  transform: translateY(2px) rotate(225deg);
 }
 .history-empty {
   display: grid; justify-items: center; align-content: center;
@@ -992,3 +993,23 @@ input[type="search"]:focus-visible { outline: 2px solid -webkit-focus-ring-color
 .chips button[aria-pressed="true"] { background: var(--accent); color: var(--onaccent); border-color: transparent; }
 .setup-fields .model > div:first-of-type { flex: 1 1 150px; }
 .setup-fields .filtered { margin-top: 16px; }
+
+/* Permissions: the help row shares the text column of the rows above it. */
+.allowed { color: var(--secondary); font-size: 13px; }
+.group .help { --column: 22px; padding: 0; }
+.layout .group .help { --column: 26px; padding: 0; }
+.help > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 42px; padding-left: var(--column); font-size: 12.5px; cursor: pointer;
+}
+.help > summary:hover { color: var(--text); }
+.help > summary::before { display: none; }
+.help > summary::after { margin-right: 4px; }
+.help > p { margin: 0; padding-left: var(--column); font-size: 12.5px; line-height: 1.5; text-wrap: pretty; }
+.help-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 11px 0 15px var(--column); color: var(--text); }
+.row > :is(.good, .warn, .bad) { display: flex; }
+/* Notes under a card line up with the text and arrows inside it. */
+.setup-fields .disclosure > summary { padding: 10px 19px 10px 15px; border-radius: 10px; }
+.setup-fields .disclosure > p { margin-inline: 15px; }
+.layout .disclosure > summary { padding: 10px 21px 10px 17px; border-radius: 10px; }
+.layout .disclosure > p { margin-inline: 17px; }
