@@ -31,17 +31,17 @@ Keyboard footage: [Designed by Magnific](https://www.magnific.com/). [All media 
 
 ## Install
 
-Download Bolo 1.0.0 for your desktop.
+Download Bolo 2.0.0 for your desktop.
 
 | Platform | Installer |
 | --- | --- |
-| macOS · Apple Silicon and Intel | [Download DMG](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo.dmg) |
-| Windows · x86-64 | [Download setup EXE](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo-Setup-x86_64.exe) |
-| Ubuntu / Debian | [AMD64](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo-linux-amd64.deb) · [ARM64](https://github.com/anwarulislam/bolo/releases/download/v1.0.0/Bolo-linux-arm64.deb) |
+| macOS · Apple Silicon and Intel | [Download DMG](https://github.com/anwarulislam/bolo/releases/download/v2.0.0/Bolo.dmg) |
+| Windows · x86-64 | [Download setup EXE](https://github.com/anwarulislam/bolo/releases/download/v2.0.0/Bolo-Setup-x86_64.exe) |
+| Ubuntu / Debian | [AMD64](https://github.com/anwarulislam/bolo/releases/download/v2.0.0/Bolo-linux-amd64.deb) · [ARM64](https://github.com/anwarulislam/bolo/releases/download/v2.0.0/Bolo-linux-arm64.deb) |
 
 The macOS app and disk image are ad hoc signed and unnotarized.
 
-Portable archives and SHA-256 checksums are on the [1.0.0 release page](https://github.com/anwarulislam/bolo/releases/tag/v1.0.0).
+Portable archives and SHA-256 checksums are on the [2.0.0 release page](https://github.com/anwarulislam/bolo/releases/tag/v2.0.0).
 
 Local dictation needs one model download of about 30–40 MB per language group, then no internet access. The ChatGPT option needs internet access and a file-backed sign-in through Codex CLI. macOS requires version 13 or later. Windows uses the system WebView2 runtime. Linux uses GTK 3 and WebKitGTK 4.1. [Build and installation instructions for each platform](docs/BUILDING.md).
 
